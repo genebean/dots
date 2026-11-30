@@ -13,5 +13,15 @@
   # isn't imported (only the home-manager one is), and this user is
   # already trusted, so this client-side setting is honored either way.
   sops.secrets."attic-netrc".sopsFile = ../../shared/secrets.yaml;
-  nix.settings.netrc-file = config.sops.secrets."attic-netrc".path;
+
+  nix = {
+    # nix-auth (`nix-auth login ...`) keeps its tokens in this separate,
+    # unmanaged file and needs nix.conf to !include it. nix.conf itself is
+    # a read-only store symlink, so nix-auth can't add the line on its own.
+    extraOptions = "!include access-tokens.conf";
+    settings.netrc-file = config.sops.secrets."attic-netrc".path;
+  };
+
+  # Takes over from the previous sops-managed nix.conf symlink.
+  xdg.configFile."nix/nix.conf".force = true;
 }
