@@ -21,7 +21,6 @@
     defaultSopsFile = ./secrets.yaml;
     secrets = {
       local_private_env.path = "${config.home.homeDirectory}/.private-env";
-      user_nix_conf.path = "${config.home.homeDirectory}/.config/nix/nix.conf";
     };
   };
 }
