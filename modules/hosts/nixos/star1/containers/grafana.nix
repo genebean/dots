@@ -1,8 +1,9 @@
 # Migrated from nixnuc (modules/hosts/nixos/nixnuc/monitoring-stack.nix),
-# not a fresh install - this container's /var/lib/grafana starts from a
+# not a fresh install - this container's /var/lib/grafana started from a
 # restic restore of nixnuc's existing plugins/provisioning state, and its
-# database is pg_restore'd into containers/postgres.nix's shared cluster,
-# per the runbook at ../grafana-victoriametrics-migration-runbook.md.
+# database was pg_restore'd into containers/postgres.nix's shared cluster
+# (migration complete and verified; the one-time runbook that covered
+# this has been removed).
 #
 # Database lives in the separate, shared star1-postgres container
 # (containers/postgres.nix), not bundled here - see that file's own

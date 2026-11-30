@@ -1,9 +1,9 @@
 # Migrated from nixnuc (modules/hosts/nixos/nixnuc/monitoring-stack.nix),
-# not a fresh install - this container's /var/lib/victoriametrics starts
-# from a restic restore of nixnuc's historical time-series data, per the
-# runbook at ../grafana-victoriametrics-migration-runbook.md. Same
-# blast-radius reasoning as victorialogs.nix for running this in its own
-# nspawn container rather than flat on the host.
+# not a fresh install - this container's /var/lib/victoriametrics started
+# from a restic restore of nixnuc's historical time-series data (migration
+# complete and verified; the one-time runbook that covered this has been
+# removed). Same blast-radius reasoning as victorialogs.nix for running
+# this in its own nspawn container rather than flat on the host.
 #
 # vmagent is colocated here (as it was on nixnuc) to scrape Home
 # Assistant and Uptime Kuma - neither target has anything to do with
