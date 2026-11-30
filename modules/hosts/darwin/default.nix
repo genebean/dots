@@ -83,6 +83,22 @@
         "flakes"
         "nix-command"
       ];
+      # Auth for the self-hosted Attic cache (genebean/dots#677), needed
+      # here at the system level because nixup/nixdiff run darwin-rebuild
+      # under sudo: a root client never reads the user's
+      # ~/.config/nix/nix.conf, so without this the daemon fetches from
+      # Attic unauthenticated and gets a 401. nix-darwin's own sops module
+      # isn't imported on this host, so this reuses the secret the
+      # home-manager sops module already decrypts (see ./home.nix). It's
+      # owned by the user with mode 0400, which the root daemon can still read.
+      #
+      # Hardcoded rather than read from
+      # config.home-manager.users.<user>.sops.secrets."attic-netrc".path:
+      # that causes infinite recursion, since home-manager's own nix
+      # config depends on this system-level nix config. This literal is
+      # sops-nix's default home-manager symlink path for that secret
+      # (~/.config/sops-nix/secrets/<name>) - keep them in sync.
+      netrc-file = "/Users/${username}/.config/sops-nix/secrets/attic-netrc";
       trusted-users = [
         "@admin"
         "${username}"
