@@ -13,12 +13,12 @@ let
   # trusted LAN directly, only this narrower UniFi-firewalled zone.
   backend_ip = "192.168.23.130";
   home_domain = "home.technicalissues.us";
-  # star1's victorialogs container, on its own "observability" VLAN
-  # (2331, 192.168.23.96/27, UDM SE at .97) rather than nixnuc's services
-  # VLAN above - same "only pigate may reach this" reachability model,
-  # but kept on a separate VLAN since it's a different trust domain on a
-  # different physical host (see star1/default.nix's networking block).
+  # star1's containers, on their own "observability" VLAN (2331,
+  # 192.168.23.96/27) - a separate trust domain from nixnuc's backend_ip
+  # above, not just a different host.
+  star1_grafana_ip = "192.168.23.101";
   star1_victorialogs_ip = "192.168.23.98";
+  star1_victoriametrics_ip = "192.168.23.100";
 in
 {
   imports = [
@@ -598,7 +598,7 @@ in
           forceSSL = true;
           locations = {
             "/grafana/".proxyPass =
-              "http://${backend_ip}:${toString config.genebean.ports.grafana.port}/grafana/";
+              "http://${star1_grafana_ip}:${toString config.genebean.ports.grafana.port}/grafana/";
             # Logs-ingestion path for the fleet's vector agents - mirrors
             # /remotewrite's shape exactly, just proxying to star1's
             # victorialogs container instead of nixnuc's VictoriaMetrics.
@@ -619,7 +619,7 @@ in
             # services.vmagent above.
             "/remotewrite" = {
               basicAuthFile = config.sops.secrets.nginx_basic_auth.path;
-              proxyPass = "http://${backend_ip}:${toString config.genebean.ports.victoriametrics.port}/api/v1/write";
+              proxyPass = "http://${star1_victoriametrics_ip}:${toString config.genebean.ports.victoriametrics.port}/api/v1/write";
               proxyWebsockets = true;
             };
           };

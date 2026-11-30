@@ -179,6 +179,43 @@ When a secret must be readable by a non-root service user, set `owner` on the
 `sops.secrets` entry (e.g. `owner = "wpa_supplicant"` for wifi credentials).
 The default is `root:root 0400`.
 
+**Secrets bind-mounted into nspawn containers are different - `owner`/`group`
+cannot work at all.** sops-install-secrets resolves `owner`/`group` by name on
+the host via a plain NSS lookup (confirmed in its own source,
+`pkgs/sops-install-secrets/main.go`'s `validateOwner` calling `user.Lookup`
+unconditionally) - and the host has no "grafana"/"vmagent"/whatever user, only
+the container does. `owner = "grafana"` fails activation outright ("unknown
+user"). Use numeric `uid`/`gid` instead, which chown by number directly and
+don't require the name to exist on the host - but pin that number explicitly
+(`users.users.<name>.uid = <n>;` inside the container's own config) rather
+than trusting `isSystemUser`'s auto-allocation: that allocation isn't
+guaranteed stable across rebuilds, and worse, once a system user is first
+created inside a container, NixOS won't force-reassign its uid on a later
+config change or even a full container restart (confirmed live, 2026-11-29 -
+a declared `uid = 999;` silently never took effect on an already-existing
+user). If an upstream NixOS module already hardcodes a fixed uid for its own
+service user (e.g. `postgresql` = 71, `grafana` = 196), don't fight it with
+your own override (causes a hard eval conflict) - read it back dynamically
+instead: `config.containers.<name>.config.users.users.<user>.uid` is a
+readable nested option value from the host's own scope, even though the
+reverse (a container reading host-level custom options) isn't. Before
+picking a number to pin yourself, check it's actually free inside that
+specific container's own namespace (`cat /etc/passwd`/`/etc/group` live) -
+baseline accounts (`nscd`, `systemd-oom`, etc.) already occupy some of the
+900s range and a Nix-level eval conflict won't catch a collision with those.
+
+If the **same secret value** must be readable by two different containers
+(e.g. a shared Postgres password, read by both the database container to set
+it and the app container to authenticate with it), one host-side file can't
+satisfy two different consuming uids via chown. Declare it twice under two
+distinct `sops.secrets.<name>` keys, each with its own `uid`/`gid`, and set
+`key = "<the real secret name>"` on both (defaults to the attrset key,
+decrypts the identical underlying value from the sops file either way) -
+each decrypts to its own independently-owned file on disk. Prefer this over
+`sops.templates` (which exists for *composing* file content - e.g. wrapping
+a value in `KEY=value` for an env file - not for this same-value-different-
+owner case) and over falling back to world-readable `mode`.
+
 ---
 
 ## Private Flake

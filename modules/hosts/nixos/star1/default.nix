@@ -7,8 +7,12 @@
 }:
 {
   imports = [
+    ./bcachefs-subvolumes.nix
+    ./containers/grafana.nix
+    ./containers/postgres.nix
     ./containers/syslog-vector.nix
     ./containers/victorialogs.nix
+    ./containers/victoriametrics.nix
     ./disk-config.nix
     ./hardware-configuration.nix
     ./monitoring.nix
@@ -140,6 +144,51 @@
   };
 
   sops.defaultSopsFile = ./secrets.yaml;
+
+  # genebean.services.restic (home-gene.nix) only wires up the shared B2
+  # repo's credentials/schedule - each host still has to declare its own
+  # paths. This was missing entirely until now, which meant VictoriaLogs'
+  # data wasn't actually being backed up despite restic being "enabled"
+  # here. syslog-vector is deliberately not listed: its only state is a
+  # disk-backed buffer (/var/lib/vector inside that container's own
+  # rootfs, not bind-mounted to any /storage path) with no durable source
+  # behind it to make backing it up meaningful.
+  services.restic.backups.daily.paths = [
+    "/storage/grafana"
+    "/storage/postgres"
+    "/storage/victorialogs"
+    "/storage/victoriametrics"
+  ];
+
+  # br-observe deliberately has no address (its own comment above explains
+  # why), but systemd-networkd still defaults to IPv6AcceptRA=yes on it,
+  # which starts an IPv6 Router Solicitation client and an RA-triggered
+  # DHCPv6 client - confirmed live, 2026-11-29, via
+  # `systemctl service-log-level systemd-networkd debug` +
+  # `networkctl reconfigure br-observe`:
+  #   link_check_ready(): dynamic addressing protocols are enabled but
+  #   none of them finished yet.
+  #   DHCPv6 client is configured.
+  #   NDISC: Started IPv6 Router Solicitation client
+  # Neither ever completes - there is zero IPv6 enabled on the UniFi
+  # network backing this VLAN, so no Router Advertisement will ever
+  # arrive - which leaves the interface stuck in "configuring" forever
+  # and makes systemd-networkd-wait-online.service time out on every
+  # activation that restarts it (deploy-rs treats that as fatal).
+  # Disabling IPv6AcceptRA stops both protocols at once (RA-triggered
+  # DHCPv6 is tied to AcceptRA processing, not the DHCP= setting above,
+  # which is why DHCP=no alone didn't stop it) - the correct fix for an
+  # interface that will never receive an RA by design, not a workaround.
+  #
+  # "40-br-observe" (not "br-observe") is the exact key
+  # networking.interfaces.br-observe generates internally
+  # (nixpkgs/nixos/modules/tasks/network-interfaces-systemd.nix's
+  # `interfaceNetworks` uses "40-${i.name}") - this merges into that same
+  # already-generated unit. A bare "br-observe" key (tried first) instead
+  # produces a second, unprefixed file that never wins against "40-..."
+  # under networkd's first-match-only file selection, so it had no effect
+  # at all.
+  systemd.network.networks."40-br-observe".networkConfig.IPv6AcceptRA = false;
 
   users.users.${username} = {
     description = "Gene Liverman";

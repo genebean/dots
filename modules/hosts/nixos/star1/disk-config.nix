@@ -54,13 +54,58 @@
           "subvolumes/storage" = {
             mountpoint = "/storage";
           };
+          # Grafana's own dataDir (plugins/provisioning/session state, not
+          # its database - see postgres below), bind-mounted into
+          # star1-grafana at /var/lib/grafana (containers/grafana.nix).
+          #
+          # Nested under "subvolumes/storage" rather than a true top-level
+          # sibling (unlike victorialogs below) - a true sibling can only
+          # be created via a bare, unmounted-filesystem mount, which
+          # collides (EBUSY) with /storage and /storage/victorialogs
+          # already being live-mounted. Nesting under the already-mounted
+          # parent subvolume instead works with zero downtime - confirmed
+          # 2026-11-29, see bcachefs-subvolumes.nix's comment for the full
+          # story. Created and verified by hand this same night; postgres
+          # and victoriametrics below are instead created automatically by
+          # that file, so no subvolume here ever needs hand-creation again.
+          "subvolumes/storage/grafana" = {
+            mountpoint = "/storage/grafana";
+          };
+          # The shared Postgres cluster (containers/postgres.nix) backing
+          # Grafana today, and expected to pick up MLflow/LiteLLM as
+          # siblings later - one cluster, not one per app, deliberately
+          # (see that file's comment). Grafana's data migrated via
+          # pg_dump/pg_restore (not a raw data-directory copy - nixnuc
+          # runs postgresql_16, this is postgresql_18). Nested under
+          # "subvolumes/storage" - see the grafana entry above for why.
+          "subvolumes/storage/postgres" = {
+            mountpoint = "/storage/postgres";
+          };
           # victorialogs' actual data dir, bind-mounted into the
           # star1-victorialogs container at /var/lib/victorialogs
           # (containers/victorialogs.nix) - off the small NVMe root and
           # onto the replicated bulk storage instead, same reasoning as a
-          # dedicated ZFS dataset would have given it.
-          "subvolumes/victorialogs" = {
+          # dedicated ZFS dataset would have given it. Originally a true
+          # top-level sibling (retrofitted in after initial provisioning,
+          # less cleanly than the entries above) - migrated in place to
+          # nest under "subvolumes/storage" instead, 2026-11-29, so it's
+          # covered by the same idempotent creation oneshot
+          # (bcachefs-subvolumes.nix) as grafana/postgres/victoriametrics.
+          # Data copied across via a stop-container/rsync/recreate-
+          # subvolume/rsync-back sequence, not disko - see that file's own
+          # comment for why this one subvolume couldn't just be declared
+          # and left for the oneshot to create fresh.
+          "subvolumes/storage/victorialogs" = {
             mountpoint = "/storage/victorialogs";
+          };
+          # VictoriaMetrics' time-series data, bind-mounted into
+          # star1-victoriametrics at /var/lib/victoriametrics
+          # (containers/victoriametrics.nix) - migrated from nixnuc, not a
+          # fresh install, so this needs to exist before that container's
+          # first restic restore. Nested under "subvolumes/storage" - see
+          # the grafana entry above for why.
+          "subvolumes/storage/victoriametrics" = {
+            mountpoint = "/storage/victoriametrics";
           };
         };
         type = "bcachefs_filesystem";
@@ -150,6 +195,9 @@
   # only takes effect during an explicit disko provisioning run.
   fileSystems = {
     "/storage".neededForBoot = lib.mkForce false;
+    "/storage/grafana".neededForBoot = lib.mkForce false;
+    "/storage/postgres".neededForBoot = lib.mkForce false;
     "/storage/victorialogs".neededForBoot = lib.mkForce false;
+    "/storage/victoriametrics".neededForBoot = lib.mkForce false;
   };
 }
