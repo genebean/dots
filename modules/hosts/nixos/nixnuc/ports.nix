@@ -96,9 +96,6 @@
     forgejo = {
       openFirewall = true;
     };
-    grafana = {
-      openFirewall = true;
-    };
     immich = {
       openFirewall = true;
     };
@@ -120,9 +117,6 @@
       openFirewall = true;
     };
     pocket-id = {
-      openFirewall = true;
-    };
-    victoriametrics = {
       openFirewall = true;
     };
     # Shares port 8001 with tube-archivist above - pre-existing, not
