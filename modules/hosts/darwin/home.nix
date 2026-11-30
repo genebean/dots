@@ -8,10 +8,11 @@
 
   # Auth for the self-hosted Attic cache (genebean/dots#677) - the
   # substituter URL/key live in modules/genebean/data/nix-caches.nix like
-  # every other cache. Home-manager's own nix.settings here, not a
-  # system-level nix-darwin one: this host's system-level sops module
-  # isn't imported (only the home-manager one is), and this user is
-  # already trusted, so this client-side setting is honored either way.
+  # every other cache. The secret is decrypted here because only the
+  # home-manager sops module is imported on darwin, not nix-darwin's.
+  # The netrc-file below covers nix commands run as this (trusted) user;
+  # ./default.nix points the system-level netrc-file at this same secret
+  # for root clients (sudo darwin-rebuild), which never read this nix.conf.
   sops.secrets."attic-netrc".sopsFile = ../../shared/secrets.yaml;
 
   nix = {
