@@ -54,14 +54,23 @@
             ];
             relabel_configs = [
               {
-                target_label = "instance";
+                # source_labels defaults to [ ] (matches against an empty
+                # string) when omitted - these two rules' regexes never
+                # actually matched anything without this, so "instance"
+                # silently stayed as the raw scrape address instead of
+                # being rewritten (confirmed live: VictoriaMetrics had
+                # instance="127.0.0.1:9100"/"192.168.22.22:9100", never
+                # "nixnuc"/"homeassistant", since this was first written).
                 regex = "127.0.0.1.*";
                 replacement = "${config.networking.hostName}";
+                source_labels = [ "__address__" ];
+                target_label = "instance";
               }
               {
-                target_label = "instance";
                 regex = "192.168.22.22.*";
                 replacement = "homeassistant";
+                source_labels = [ "__address__" ];
+                target_label = "instance";
               }
             ];
           }
