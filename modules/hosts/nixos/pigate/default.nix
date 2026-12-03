@@ -216,6 +216,27 @@ in
 
   services = {
     fail2ban.enable = true; # jails come from ../../../shared/nixos/fail2ban-nginx.nix
+
+    # Vector already ships this file's content durably to VictoriaLogs
+    # (log-shipping.nix) - the tmpfs copy above (fileSystems."/var/log/nginx",
+    # 128M, there to protect the SD card from write wear) only needs to be a
+    # short-lived local buffer now, not months of retention. Upstream
+    # nixpkgs' own nginx module defaults (weekly rotation, rotate 26,
+    # delaycompress) assume logs live on real disk - on this tmpfs they
+    # filled the entire budget with a single uncompressed weekly rotation
+    # (confirmed live, 2026-12-03: the rotated file was exactly 128MiB, and
+    # every write to the live access.log had been silently failing with
+    # ENOSPC for who knows how long before this was noticed). Daily
+    # rotation with no compression delay and only 3 days kept locally fits
+    # the budget with real headroom; `size` is a safety net in case traffic
+    # spikes faster than the daily check catches.
+    logrotate.settings.nginx = {
+      delaycompress = false;
+      frequency = "daily";
+      rotate = 3;
+      size = "20M";
+    };
+
     # Matches every other NixOS host's explicit declaration (nixnuc, star1,
     # tcan-left, rainbow-planet) - already nixpkgs-26.05's default without
     # this, but that's an implicit, undeclared default worth pinning down
