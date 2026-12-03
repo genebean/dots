@@ -79,8 +79,11 @@ in
         # shell`) for fast visual iteration before committing the real
         # one - NixOS's /etc activation only ever touches the specific
         # paths it declares, it won't delete files it didn't create.
-        environment.etc."grafana-dashboards/host-overview.json".source =
-          ./grafana-files/dashboards/host-overview.json;
+        environment.etc = {
+          "grafana-dashboards/host-overview.json".source = ./grafana-files/dashboards/host-overview.json;
+          "grafana-dashboards/nginx-access-analytics.json".source =
+            ./grafana-files/dashboards/nginx-access-analytics.json;
+        };
 
         imports = [ ./common.nix ];
 
