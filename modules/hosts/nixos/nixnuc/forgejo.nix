@@ -79,6 +79,14 @@
           DOMAIN = "git.home.technicalissues.us";
           HTTP_PORT = config.genebean.ports.forgejo.port;
           LANDING_PAGE = "explore";
+          # pigate proxies straight to Forgejo's own port, no nginx hop
+          # on this side to rewrite the client IP the way nixnuc's own
+          # nginx does for everything behind it - without this, Forgejo
+          # trusts nothing and its own router log (and anything else
+          # that reads the request's IP) shows pigate for every single
+          # request. Confirmed live: every line read "for
+          # 192.168.23.2:<port>", never the real client.
+          REVERSE_PROXY_TRUSTED_PROXIES = "192.168.23.2";
           ROOT_URL = "https://git.home.technicalissues.us/";
         };
         # Native brute-force lockout (confirmed via Forgejo's own docs - no
