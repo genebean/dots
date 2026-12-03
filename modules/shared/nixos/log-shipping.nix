@@ -35,6 +35,31 @@
 }:
 let
   hasNginx = config.services.nginx.enable;
+  # nginx registers its own built-in "combined" log_format internally
+  # (not just an implicit default) - confirmed live: redeclaring that
+  # same name is a hard "duplicate log_format name" config-test failure,
+  # not a silent override, so this has to be a genuinely new name
+  # instead. Appends $request_time (not logged at all before this) as a
+  # trailing field - deliberately NOT a switch to JSON logging:
+  # fail2ban's nginx-botsearch jail (fail2ban-nginx.nix) and crowdsec's
+  # nginx collection (crowdsec.nix) both parse this same file with
+  # regex/grok built for plain combined-format text, and switching the
+  # format entirely would silently break both (no error, just zero
+  # future detections). Revisiting the JSON question - which needs a
+  # *second*, separate access_log so those two keep reading the original
+  # file untouched - is tracked in agents-beads-collaboration-9e2.4,
+  # deferred until this observability epic is otherwise done.
+  #
+  # Also needs an explicit access_log directive naming this new format -
+  # without it, every vhost's implicit default access_log keeps resolving
+  # to the original "combined" (unaffected by this), not this new name.
+  nginxRequestTimeLogFormat = ''
+    log_format combined_with_time '$remote_addr - $remote_user [$time_local] '
+                                   '"$request" $status $body_bytes_sent '
+                                   '"$http_referer" "$http_user_agent" '
+                                   '$request_time';
+    access_log /var/log/nginx/access.log combined_with_time;
+  '';
   home_domain = "home.technicalissues.us";
   # Same literal settings vector's own module would generate into the Nix
   # store itself (services.vector's ExecStart does this internally too) -
@@ -47,6 +72,8 @@ let
       config.services.vector.settings;
 in
 {
+  services.nginx.appendHttpConfig = lib.mkIf hasNginx nginxRequestTimeLogFormat;
+
   services.vector = {
     enable = true;
     journaldAccess = true;

@@ -22,6 +22,7 @@ let
   unstablePkgs = import inputs.nixpkgs-unstable {
     inherit (pkgs.stdenv.hostPlatform) system;
   };
+  hasNginx = config.services.nginx.enable;
 in
 {
   # Both built-in copies declare the same option paths as the unstable
@@ -136,4 +137,17 @@ in
     # pinned module this used to crash against.
     registerBouncer.enable = true;
   };
+
+  # /var/log/nginx is 0750 nginx:nginx (nginx's own NixOS module) - the
+  # crowdsec user (its own dedicated uid, not a member of "nginx") has no
+  # access to it otherwise. Confirmed live, 2026-12-01: `sudo -u crowdsec
+  # ls /var/log/nginx/` returned "Permission denied", and the acquisition
+  # above's file source logged "No matching files for pattern
+  # /var/log/nginx/access.log" on every start - the crowdsecurity/nginx
+  # collection's actual HTTP-level parser (status codes, request paths,
+  # rate-limit buckets) has never been able to read anything from this
+  # file on any host, only the journalctl-based error_log source worked.
+  # Same fix, same reasoning as vector's identical SupplementaryGroups fix
+  # in log-shipping.nix.
+  users.users.crowdsec.extraGroups = lib.mkIf hasNginx [ "nginx" ];
 }
