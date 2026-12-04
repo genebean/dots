@@ -69,6 +69,22 @@ in
         ...
       }:
       {
+        # The actual dashboard JSON lives in git
+        # (grafana-files/dashboards/*.json) and lands here as a real
+        # symlink into the store via environment.etc, same pattern as
+        # alert-rules.yaml below - but unlike that file, this directory
+        # is also handed to Grafana as a *watched* provisioning path
+        # (provision.dashboards below), so it's fine to additionally
+        # drop an untracked *.json file here by hand (e.g. via `machinectl
+        # shell`) for fast visual iteration before committing the real
+        # one - NixOS's /etc activation only ever touches the specific
+        # paths it declares, it won't delete files it didn't create.
+        environment.etc = {
+          "grafana-dashboards/host-overview.json".source = ./grafana-files/dashboards/host-overview.json;
+          "grafana-dashboards/nginx-access-analytics.json".source =
+            ./grafana-files/dashboards/nginx-access-analytics.json;
+        };
+
         imports = [ ./common.nix ];
 
         networking = {
@@ -106,6 +122,22 @@ in
               # To add more rules: create them in Grafana UI, then export
               # via Alerting -> Alert rules -> Export rules (YAML format).
               alerting.rules.path = ./grafana-files/alert-rules.yaml;
+
+              # Watches /etc/grafana-dashboards (environment.etc above) -
+              # picks up both the git-tracked dashboard(s) and anything
+              # dropped there by hand, no Grafana restart needed.
+              dashboards.settings = {
+                apiVersion = 1;
+                providers = [
+                  {
+                    folder = "Monitoring";
+                    name = "default";
+                    options.path = "/etc/grafana-dashboards";
+                    type = "file";
+                    updateIntervalSeconds = 10;
+                  }
+                ];
+              };
 
               datasources.settings.datasources = [
                 {
