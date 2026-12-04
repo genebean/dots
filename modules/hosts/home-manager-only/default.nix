@@ -1,8 +1,15 @@
 {
   config,
+  inputs,
   pkgs,
   ...
 }:
+let
+  unstablePkgs = import inputs.nixpkgs-unstable {
+    inherit (pkgs.stdenv.hostPlatform) system;
+    config.allowUnfree = pkgs.config.allowUnfree;
+  };
+in
 {
   home.stateVersion = "25.05";
 
@@ -29,7 +36,10 @@
   ];
 
   programs = {
-    codex.enable = true;
+    codex = {
+      enable = true;
+      package = unstablePkgs.codex;
+    };
   };
 
   sops = {

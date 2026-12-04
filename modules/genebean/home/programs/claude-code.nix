@@ -1,11 +1,16 @@
 {
   config,
+  inputs,
   lib,
   pkgs,
   ...
 }:
 let
   cfg = config.genebean.programs.claude-code;
+  unstablePkgs = import inputs.nixpkgs-unstable {
+    inherit (pkgs.stdenv.hostPlatform) system;
+    config.allowUnfree = pkgs.config.allowUnfree;
+  };
 in
 {
   options.genebean.programs.claude-code = {
@@ -13,6 +18,8 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    home.packages = lib.mkIf pkgs.stdenv.hostPlatform.isLinux [ pkgs.claude-code ];
+    home.packages = lib.mkIf pkgs.stdenv.hostPlatform.isLinux [
+      unstablePkgs.claude-code
+    ];
   };
 }
