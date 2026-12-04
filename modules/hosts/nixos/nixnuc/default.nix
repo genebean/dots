@@ -620,6 +620,12 @@ in
         oidcRedirectUri = "https://ytdlfin.${home_domain}/auth/callback";
         oidcAdminGroup = "ytdlfin_admins";
         oidcUserGroup = "ytdlfin_users";
+        # pigate proxies straight to ytdlfin's own port, no nginx hop on
+        # this side to rewrite the client IP - without this, uvicorn's
+        # access log (and the OIDC flow's own IP-aware logic, if any)
+        # shows pigate for every request. Confirmed live: "GET /health"
+        # logged as coming from 192.168.23.2, not the real client.
+        trustedProxyIps = "192.168.23.2";
         mediaDirectories = [ "/orico/jellyfin/data" ];
       };
     };
@@ -666,8 +672,20 @@ in
   systemd.services = {
     jellyfin.environment.LIBVA_DRIVER_NAME = "iHD";
     "mealie" = {
-      requires = [ "postgresql.service" ];
       after = [ "postgresql.service" ];
+      # gunicorn's own default: trust nothing, so REMOTE_ADDR (what
+      # Mealie's gunicorn+uvicorn-worker access log prints) is always
+      # whoever connected directly - pigate, since it proxies straight
+      # to Mealie with no nginx hop on this side to rewrite it the way
+      # nixnuc's own nginx does for everything behind it. Confirmed
+      # live: every log line read "for 192.168.23.2:<port>", never the
+      # real client. GUNICORN_CMD_ARGS is gunicorn's documented
+      # env-var escape hatch for extra CLI flags (no NixOS module
+      # option exposes this directly) - forwarded-allow-ips makes
+      # gunicorn trust X-Forwarded-For from pigate specifically and
+      # rewrite REMOTE_ADDR before UvicornWorker logs the request.
+      environment.GUNICORN_CMD_ARGS = "--forwarded-allow-ips=192.168.23.2";
+      requires = [ "postgresql.service" ];
     };
     "nextcloud-setup" = {
       requires = [ "postgresql.service" ];
