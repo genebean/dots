@@ -332,10 +332,21 @@ in
         # General per-IP connection cap, fleet-wide (not endpoint-specific
         # like the two zones above) - this is the internet-facing side of
         # a resource-constrained Pi 4, so a basic connection-flood defense
-        # belongs here regardless of which vhost gets hit. 40 is well above
-        # what a browser or API client legitimately opens per origin.
+        # belongs here regardless of which vhost gets hit. Originally set
+        # to 40 on the (wrong) assumption that this only needed headroom
+        # for a single browser/API client's own connections - confirmed
+        # live (2026-12-09) that this bucket is shared fleet-wide across
+        # every vhost per source IP, so a household with multiple
+        # devices/tabs open against pigate at once (e.g. one browser's SPA
+        # page load fetching dozens of assets, plus other household
+        # traffic to other vhosts, all behind the same home NAT IP) can
+        # legitimately exceed 40, which nginx surfaces as a bare 503 (text/
+        # html) on whichever requests tip over the cap - including for
+        # requests expecting JS, which browsers then refuse to execute.
+        # 200 keeps real flood protection (hundreds of connections from one
+        # IP is not normal multi-device browsing) with real headroom.
         limit_conn_zone $binary_remote_addr zone=perip:10m;
-        limit_conn perip 40;
+        limit_conn perip 200;
       '';
       virtualHosts = {
         "${home_domain}" = {
@@ -505,6 +516,7 @@ in
           locations."/".proxyWebsockets = true;
           extraConfig = ''
             client_max_body_size 0;
+            client_body_buffer_size 1024k;
             proxy_read_timeout 600s;
             proxy_send_timeout 600s;
             send_timeout       600s;
