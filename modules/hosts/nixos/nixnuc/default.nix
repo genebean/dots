@@ -363,11 +363,12 @@ in
       package = pkgs.nextcloud34; # Need to manually increment with every major upgrade.
       appstoreEnable = true;
       autoUpdateApps.enable = true;
-      config = {
-        adminuser = username;
-        adminpassFile = config.sops.secrets.nextcloud_admin_pass.path;
-        dbtype = "pgsql";
-      };
+      # No adminuser/adminpassFile: 26.11 removed them. They only seeded
+      # the admin account on first install, which happened long ago - the
+      # password is still in this host's secrets.yaml (nextcloud_admin_pass)
+      # but no longer deployed. New admins: nextcloud-occ user:add, then
+      # nextcloud-occ group:adduser admin <user>.
+      config.dbtype = "pgsql";
       configureRedis = true;
       database.createLocally = true;
       #extraApps = with config.services.nextcloud.package.packages.apps; {
@@ -531,6 +532,16 @@ in
       enable = true;
       group = "jellyfin";
       mediaDir = "/orico/jellyfin/data/Pinchflat";
+      # The Pinchflat-NGX fork: 26.11 marks upstream pinchflat insecure
+      # (CVEs in its locked dependencies) and points at this fork. Same
+      # binary and module wiring; it upgrades upstream's SQLite DB in
+      # place, holding background jobs behind a one-time migration review
+      # screen in the web UI. Its migrations are one-way. The live database
+      # is /var/lib/pinchflat/db on the root disk, not on the orico/pinchflat
+      # dataset (which only holds a stale copy from January 2026), and the
+      # owner chose to switch without a backup - there is no way back to
+      # upstream.
+      package = pkgs.pinchflat-ngx;
       selfhosted = true; # Only because this is not exsposed to the web
       user = "jellyfin";
     };
@@ -658,7 +669,6 @@ in
         mode = "0444";
         restartUnits = [ "mealie.service" ];
       };
-      nextcloud_admin_pass.owner = config.users.users.nextcloud.name;
       pocketid_encryption_key = {
         restartUnits = [ "pocket-id.service" ];
       };
@@ -670,6 +680,17 @@ in
   };
 
   systemd.services = {
+    # ddclient's pre-start runs as root ("!") and looks up its DynamicUser
+    # by name (`install --owner=$USER`). On NixOS that lookup goes through
+    # the nscd socket, and upstream only orders ddclient after
+    # network.target - on the first 26.11 boot it ran ~0.1 s before nsncd
+    # started, failed with "invalid user 'ddclient'", and stayed failed
+    # until its timer fired. nsncd orders itself before
+    # nss-user-lookup.target, so this waits for user lookups to work.
+    ddclient = {
+      after = [ "nss-user-lookup.target" ];
+      wants = [ "nss-user-lookup.target" ];
+    };
     jellyfin.environment.LIBVA_DRIVER_NAME = "iHD";
     "mealie" = {
       after = [ "postgresql.service" ];

@@ -49,7 +49,16 @@ in
       # why. The "attic" database and its "attic_fast" tablespace are a
       # one-time manual bootstrap (attic-postgres-cutover.md in this
       # directory), not something ensureDatabases can express.
-      database.url = "postgresql:///attic?host=/run/postgresql";
+      #
+      # The role is named explicitly (user=atticd): left out, sqlx uses the
+      # process's own OS user name, and under 26.11's atticd sandbox the
+      # DynamicUser's name no longer resolves from inside the service, so
+      # sqlx fell back to "anonymous" and postgres rejected it ("provided
+      # user name (anonymous) and authenticated user name (atticd) do not
+      # match"). Peer auth still verifies the connecting process really is
+      # the atticd user. A query parameter, not "postgresql://atticd@/...":
+      # atticd's URL parser rejects a user with an empty host.
+      database.url = "postgresql:///attic?host=/run/postgresql&user=atticd";
       # Not keeping much history here - just whatever's currently in use
       # across the fleet and CI, not a long-term archive.
       garbage-collection.default-retention-period = "32 days";

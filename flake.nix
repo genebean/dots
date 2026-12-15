@@ -21,16 +21,18 @@
   inputs = {
     # Where we get most of our software. Giant mono repo with recipes
     # called derivations that say how to build software.
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixpkgs-unstable";
 
     # Pins individual packages to an exact version by resolving against
     # nixpkgs' full history, instead of a dedicated flake input per pin (the
     # now-removed nixpkgs-unstable-php-security pattern this replaced for
     # WordPress). Only useful for a version that has already shipped on some
-    # nixpkgs channel. modules/shared/nixos/multiverse.nix enables it;
-    # mcp-nixos.nix pins it to dodge dependency breakage on both the pinned
-    # 26.05 channel and nixpkgs-unstable - see that file for why.
+    # nixpkgs channel. The module is enabled (multiverse.enable = true) in
+    # lib/mkNixosHost.nix, lib/mkDarwinHost.nix and lib/mkHomeConfig.nix.
+    # Nothing currently pins a package through it (mcp-nixos used to, until
+    # the move to 26.11); it stays wired up for the next time a package
+    # needs an exact version.
     nixpkgs-multiverse.url = "github:fzakaria/nixpkgs-multiverse";
 
     compose2nix = {
@@ -97,7 +99,7 @@
 
     # Manages things in home directory
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -118,7 +120,7 @@
 
     # Controls system level software and settings including fonts on macOS
     nix-darwin = {
-      url = "github:lnl7/nix-darwin/nix-darwin-26.05";
+      url = "github:lnl7/nix-darwin/nix-darwin-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -180,7 +182,7 @@
     };
 
     simple-nixos-mailserver = {
-      url = "gitlab:simple-nixos-mailserver/nixos-mailserver/nixos-26.05";
+      url = "gitlab:simple-nixos-mailserver/nixos-mailserver/nixos-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -197,7 +199,7 @@
     };
 
     system-manager = {
-      url = "github:numtide/system-manager/release-26.05";
+      url = "github:numtide/system-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -290,7 +292,7 @@
           system = "aarch64-linux";
           hostname = "hetznix02";
           additionalModules = [
-            # inputs.simple-nixos-mailserver.nixosModule
+            # inputs.simple-nixos-mailserver.nixosModules.default
           ];
         };
         kiosk-entryway = localLib.mkNixosHost {

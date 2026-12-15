@@ -656,21 +656,90 @@ Add new skills there when a workflow is worth automating.
 
 ---
 
-## NixOS 26.05 — Known Breaking Changes
+## NixOS 26.11 — Upgrade Notes
 
-All hosts are on 26.05 except kiosk-gene-desk (Pi — deployment method TBD).
-These notes apply when completing that upgrade or when rebuilding from scratch.
+The flake tracks `nixos-26.11` (with matching home-manager, nix-darwin,
+simple-nixos-mailserver and system-manager branches), so every host builds
+from it. These notes cover what the 26.05 → 26.11 move changed, for anyone
+rebuilding a host or tracing why config looks the way it does.
+
+**Workarounds retired** - 26.11 ships these in-tree, so nothing imports
+NixOS modules from `nixpkgs-unstable` anymore:
+- crowdsec: the rewritten module (`modules/shared/nixos/crowdsec.nix`) - no
+  `disabledModules`, no unstable module import, no unstable package pin
+- forgejo-runner 13.3.0 (`modules/hosts/nixos/nixnuc/forgejo.nix`)
+- mcp-nixos is plain `pkgs.mcp-nixos`; `nixpkgs-multiverse` stays wired up
+  but nothing pins through it right now
+- dolt still comes from `nixpkgs-unstable` (`dolt-beads-server.nix`) only
+  because unstable's version is newer - not a module workaround
+
+**Breaking changes handled**:
+- Grafana's bundled datasources moved into `pkgs.grafanaPlugins` -
+  `declarativePlugins` must list every datasource plugin in use (star1's
+  `containers/grafana.nix` lists `tempo` alongside the VictoriaMetrics ones)
+- simple-nixos-mailserver removed its `nixosModule` alias - import
+  `inputs.simple-nixos-mailserver.nixosModules.default` (hetznix01's import
+  lives in the private flake)
+- simple-nixos-mailserver also removed `localDnsResolver` (which enabled
+  kresd) and now asserts a local caching, DNSSEC-validating resolver exists -
+  hetznix01 runs `services.knot-resolver` (Knot Resolver 6, upstream's
+  recommendation) as its system resolver, with systemd-resolved off: the
+  mailserver warns while resolved is on (NixOS ships it with DNSSEC
+  validation off), and resolved also sat in front of the old kresd so it
+  was never used. Tailscale runs with `--accept-dns=false` there; Knot
+  Resolver forwards the tailnet domain to MagicDNS instead
+- `services.journald.extraConfig` is gone - use
+  `services.journald.settings.Journal` (pigate)
+- Nextcloud dropped `config.adminuser`/`config.adminpassFile` - they only
+  seeded first install; create admins with `nextcloud-occ` (nixnuc)
+- `pinchflat` is marked insecure - nixnuc runs the `pinchflat-ngx` fork
+  instead, whose DB migrations are one-way. The live DB is
+  `/var/lib/pinchflat/db` on the root disk, not on ZFS (`orico/pinchflat`
+  only holds a stale copy), and no pre-switch backup was kept, so there is
+  no way back to upstream
+- atticd (nixnuc) names its postgres role in `database.url`
+  (`user=atticd`): inside 26.11's sandbox its DynamicUser name no longer
+  resolves, so sqlx connected as "anonymous" and peer auth refused it
+- `writeNginxConfig` (every `services.nginx` config) now runs
+  `sed 's/ ;/;/g'` over the whole generated nginx.conf, quoted strings
+  included - inline text such as `return 200 '... ;)'` silently loses
+  the space. Serve such text from a file instead (pigate's default vhost
+  uses `pkgs.writeTextDir` + `tryFiles`)
+- `rustPlatform`'s cargoSetupHook now links nixpkgs' copies of common C
+  libraries (aws-lc, openssl, zstd, ...) instead of crates' vendored ones -
+  a Rust package must list them in `buildInputs` (`pkgs/buzz-cli` needs
+  `aws-lc`), or set `dontCargoUseSystemLibs = true` to opt out
+- lego 5 defaults ACME certificates to ec384 keys, so every cert re-issued on
+  the first 26.11 activation. No host publishes TLSA records, so nothing pins
+  the old key type
+- home-manager warns when both fzf and atuin bind Ctrl-R - the shared HM
+  config empties `programs.fzf.historyWidget.command` so atuin owns it
+- `gomuks` was removed from nixpkgs and dropped from the shared HM packages
+
+**Policy, not a pin**: bcachefs hosts (star1, tcan-left) deliberately use
+`pkgs.linuxPackages_latest` (mainline). The out-of-tree bcachefs module is
+developed against mainline and has broken on the LTS line before; keep them
+there across channel bumps and let CI confirm the module still builds.
+
+**Pending**: hermes-agent stays at v0.22.5 until its 1.0.x upgrade lands as
+its own change (1.0.x needs 26.11's `fetchPnpmDeps`). v0.22.5 is the source
+of the `stdenv.isLinux is deprecated` eval warning on tcan-left.
+
+### Still applies from 26.05 (when rebuilding from scratch)
+
+These 26.05 changes are already reflected in the current config; keep them
+in mind if a host's config is rewritten or a new host is added.
 
 **wpa_supplicant hardening** (affects all WiFi hosts):
 - Set `networking.wireless.interfaces = ["<iface>"]` explicitly — auto-detection
-  reads `/sys/class/net` which is not mounted in the new hardened sandbox
-- Set `owner = "wpa_supplicant"` on the sops wifi_creds secret — the daemon now
+  reads `/sys/class/net` which is not mounted in the hardened sandbox
+- Set `owner = "wpa_supplicant"` on the sops wifi_creds secret — the daemon
   runs unprivileged and cannot read root-owned files
-- Service name changes from `wpa_supplicant.service` to
-  `wpa_supplicant-<iface>.service` — update `restartUnits` and any `wants`
+- The service is named `wpa_supplicant-<iface>.service`, not
+  `wpa_supplicant.service` — use that in `restartUnits` and any `wants`
 - Interface names: kiosk-entryway uses `wlp3s0`, kiosk-gene-desk uses `wlan0`
 
-**simple-nixos-mailserver API changes**:
-- `mailserver.certificateScheme` removed → use `mailserver.x509.useACMEHost`
-- `mailserver.loginAccounts` renamed → `mailserver.accounts`
+**simple-nixos-mailserver API**:
+- `mailserver.certificateScheme` is gone → use `mailserver.x509.useACMEHost`
+- `mailserver.loginAccounts` is now `mailserver.accounts`
 - `config.services.dovecot2.user` no longer exists → hardcode `"dovecot2"`

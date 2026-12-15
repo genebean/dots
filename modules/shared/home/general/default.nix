@@ -77,9 +77,7 @@ in
         cargo
         deadnix
         glab
-        gomuks
         httpie
-        hub
         inputs.nix-auth.packages.${stdenv.hostPlatform.system}.default
         lazydocker
         lazygit
@@ -112,7 +110,14 @@ in
       nix-direnv.enable = true;
     };
     eza.enable = true;
-    fzf.enable = true;
+    fzf = {
+      enable = true;
+      # Atuin (genebean.programs.atuin-client, enabled above) owns Ctrl-R.
+      # It always did - its zsh integration is sourced after fzf's - but
+      # home-manager 26.11 now warns when both bind it. Empty command keeps
+      # fzf's other widgets (Ctrl-T, Alt-C) and drops only its history one.
+      historyWidget.command = "";
+    };
     genebean-neovim.enable = devTools;
     gh.enable = devTools;
     irssi.enable = true;

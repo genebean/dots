@@ -198,11 +198,6 @@ in
     };
   };
 
-  services.journald.extraConfig = ''
-    Storage=volatile
-    RuntimeMaxUse=128M
-  '';
-
   # Every vhost this host's own nginx serves, pointed back at this host's
   # own DMZ IP - generated rather than hand-added one at a time, same
   # workaround nixnuc's existing id.${home_domain} extraHosts entry uses:
@@ -217,6 +212,13 @@ in
 
   services = {
     fail2ban.enable = true; # jails come from ../../../shared/nixos/fail2ban-nginx.nix
+
+    # Volatile journal - see the tmpfs/SD-wear note above fileSystems.
+    # Typed settings rather than extraConfig, which 26.11 removed.
+    journald.settings.Journal = {
+      RuntimeMaxUse = "128M";
+      Storage = "volatile";
+    };
 
     # Vector already ships this file's content durably to VictoriaLogs
     # (log-shipping.nix) - the tmpfs copy above (fileSystems."/var/log/nginx",
@@ -383,11 +385,16 @@ in
           enableACME = true;
           acmeRoot = null;
           forceSSL = true;
+          # Served from a file rather than an inline `return 200 '...'`:
+          # since 26.11, NixOS's writeNginxConfig runs `sed 's/ ;/;/g'`
+          # over the whole generated nginx.conf, quoted strings included,
+          # which silently turned "world ;)" into "world;)" and broke the
+          # Uptime Kuma keyword check on this page. try_files keeps the
+          # old catch-all behaviour (any path returns this page), and nginx
+          # now sets text/html itself from the .html extension.
           locations."/" = {
-            return = "200 '<h1>Hello world ;)</h1>'";
-            extraConfig = ''
-              add_header Content-Type text/html;
-            '';
+            root = pkgs.writeTextDir "index.html" "<h1>Hello world ;)</h1>\n";
+            tryFiles = "/index.html =404";
           };
           locations."/server_status" = {
             extraConfig = ''
@@ -892,7 +899,7 @@ in
   #  "ownership verification record" endpoint for exactly this ACME DNS-  #
   #  01 use case, and lego gained support for it in go-acme/lego#3391     #
   #  (merged 2026-11-18, targeting the v5.7 release) - too recent to be   #
-  #  in whatever lego version nixpkgs-26.05 vendors. Revisit minting a    #
+  #  in lego 5.6.0, which nixpkgs 26.11 vendors. Revisit minting a        #
   #  separate, narrowly-scoped pigate token once nixpkgs picks up         #
   #  lego 5.7+ (tracked on agents-beads-collaboration-g4f).               #
   #                                                                        #

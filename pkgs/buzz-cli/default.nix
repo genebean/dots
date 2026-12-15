@@ -14,14 +14,15 @@
 # Worth its own flake eventually if more than this one binary from this
 # workspace ends up needed fleet-wide - kept as a plain dots package for now.
 {
-  lib,
-  rustPlatform,
-  fetchFromGitHub,
+  aws-lc,
   cmake,
-  pkg-config,
-  perl,
+  fetchFromGitHub,
+  lib,
   openssl,
+  perl,
+  pkg-config,
   protobuf,
+  rustPlatform,
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "buzz-cli";
@@ -43,7 +44,13 @@ rustPlatform.buildRustPackage (finalAttrs: {
     protobuf
   ];
 
-  buildInputs = [ openssl ];
+  # aws-lc: 26.11's cargoSetupHook sets AWS_LC_SYS_USE_SYSTEM=1, so the
+  # aws-lc-sys crate links nixpkgs' aws-lc instead of building its vendored
+  # copy - and fails outright if none is in buildInputs.
+  buildInputs = [
+    aws-lc
+    openssl
+  ];
 
   # cmake is only used by a dependency's build script, not the workspace
   # itself (plain cargo) - the setup hook must not try to configure the

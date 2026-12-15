@@ -438,7 +438,12 @@ let
           if [ -z "$token" ]; then
             token=$(cat "$secret_file")
           fi
-          HOME=/var/lib/hermes ${pkgs.tea}/bin/tea logins delete --name forgejo 2>/dev/null || true
+          # Delete-then-add keeps this idempotent and picks up a rotated
+          # token. tea >= 0.16 takes the login name as a positional
+          # argument; the old `--name` flag now fails, and because this
+          # line's errors are discarded, `add` then fails on the
+          # still-present login instead.
+          HOME=/var/lib/hermes ${pkgs.tea}/bin/tea logins delete forgejo 2>/dev/null || true
           HOME=/var/lib/hermes ${pkgs.tea}/bin/tea logins add \
             --name forgejo --url ${agentCfg.forgejoLogin.url} --token "$token" --no-version-check
           chown -R hermes:hermes /var/lib/hermes/.config
