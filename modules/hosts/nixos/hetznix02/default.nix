@@ -65,6 +65,17 @@
     # ../../../shared/nixos/fail2ban-nginx.nix (imported above).
     fail2ban.enable = true;
     logrotate.enable = true;
+    # SSH is key-only and root cannot log in over it, same as hetznix01.
+    # With UsePAM on, leaving KbdInteractiveAuthentication enabled would
+    # still let sshd accept a password via PAM even with
+    # PasswordAuthentication off, so both are disabled together. This only
+    # affects sshd - local console login still uses the normal PAM password
+    # prompt. Deploys and remote builds log in as the normal user, not root.
+    openssh.settings = {
+      KbdInteractiveAuthentication = false;
+      PasswordAuthentication = false;
+      PermitRootLogin = "no";
+    };
     udev.extraRules = ''
       ATTR{address}=="96:00:03:ae:45:aa", NAME="eth0"
     '';
