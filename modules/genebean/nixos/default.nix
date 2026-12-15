@@ -8,6 +8,7 @@
     ./programs/boinc.nix
     ./programs/firefox.nix
     ./programs/kiosk-restic-full-restore.nix
+    ./programs/nh.nix
     ./programs/onepassword.nix
     ./programs/thunderbird.nix
     ./programs/xfce4-terminal.nix

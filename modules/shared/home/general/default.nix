@@ -14,6 +14,7 @@
       diff.enable = true;
       git.enable = true;
       mcp-nixos.enable = true;
+      nh.enable = true;
       nixdiff.enable = true;
       powershell.enable = true;
       sops.enable = true;
@@ -106,10 +107,6 @@
     gh.enable = true;
     irssi.enable = true;
     jq.enable = true;
-    nh = {
-      enable = true;
-      flake = "${config.home.homeDirectory}/repos/dots";
-    };
     ripgrep.enable = true;
     zellij = {
       enable = true;

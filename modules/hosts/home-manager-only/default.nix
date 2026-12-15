@@ -25,6 +25,7 @@ in
     plasma.enable = true;
     programs = {
       ghostty.enable = true;
+      nh.clean.enable = true;
     };
     services = {
       flatpak.enable = true;

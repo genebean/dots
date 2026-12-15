@@ -2,6 +2,8 @@
   home.stateVersion = "23.11";
 
   genebean = {
+    programs.nh.clean.enable = true;
+
     services = {
       restic = {
         enable = true;
