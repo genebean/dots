@@ -588,6 +588,11 @@ slow to diagnose.
   describing what it does, key decisions, and any non-obvious constraints. A
   subject line alone is not sufficient for features. Reserve before/after framing
   for bug fixes only.
+- Follow standard git formatting norms: subject line ≤ 50 characters, body lines
+  wrapped at ≤ 72 characters. Check actual line lengths before committing
+  (`git log -1 --format=%B | awk '{ print length }' | sort -rn | head`) rather
+  than assuming prose reads as the right width — it's easy to drift past 72 when
+  writing a detailed multi-paragraph body.
 - Incremental local commits are fine as a working tool, but squash before pushing.
   What reaches the remote should reflect the final, complete state of the work.
   Multiple commits in a pushed PR are only justified for genuinely independent
