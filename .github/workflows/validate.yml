@@ -39,6 +39,10 @@ jobs:
       - name: Run ruff format check
         run: nix run nixpkgs#ruff -- format --check --diff .
 
+      - name: Run shellcheck
+        # pkgs/nixdiff is excluded - see the shellcheck hook in .pre-commit-config.yaml.
+        run: git ls-files -z -- '*.sh' ':!pkgs/nixdiff' | xargs -0 nix run nixpkgs#shellcheck --
+
   docs:
     name: Check genebean.* option docs are up to date
     needs: validate

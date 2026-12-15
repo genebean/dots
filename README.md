@@ -83,6 +83,28 @@ things without attempting to build anything locally that can't be.
 Scope: all NixOS hosts plus `mightymac`. Home-manager-only hosts stay on
 their existing `darwin-rebuild`/`home-manager switch` workflows.
 
+### Pre-seeding the Attic cache (`cache-host`)
+
+Hosts that must never compile anything themselves (pigate, a Raspberry Pi on
+an SD card) pull everything from the self-hosted Attic cache. CI usually
+pushes the system closure first, but it only runs on pull requests and a
+weekly sweep, and it never builds deploy-rs's own activation closure - so a
+missing path silently gets built on the target. `cache-host` closes that gap
+from the workstation, before deploying:
+
+```bash
+nix run .#cache-host -- <host> --check   # read-only: is it cached?
+nix run .#cache-host -- <host>           # build, push to Attic, verify, gc
+```
+
+For a host of a different architecture than the machine you run it on, it
+builds in the remote builder's store (default `gene@hetznix02`) over SSH as
+you, copies the result back, and runs `attic push` with your own Attic
+credentials. The copy back uses `--no-check-sigs` because the builder does
+not sign its outputs yet. Afterwards it runs `nix store gc` to free the local
+copy (`--no-gc` skips that). Run it from the same checkout you deploy from:
+the closure's store path depends on every tracked file.
+
 ## Formatting and CI
 
 This repo uses the following tools for code quality:
@@ -90,6 +112,7 @@ This repo uses the following tools for code quality:
 - **deadnix** - Finds unused code in Nix files.
 - **nixfmt** - Formats Nix files. Run `nix fmt .` to format all files.
 - **ruff** - Lints and formats Python files (e.g. `pkgs/*/generator.py`-style scripts).
+- **shellcheck** - Lints shell scripts (`*.sh`, including the ones `pkgs/` loads into `writeShellApplication`; `pkgs/nixdiff` is excluded, see `.pre-commit-config.yaml`).
 - **statix** - Checks Nix code for common issues and style problems.
 
 Pre-commit hooks are configured in `.pre-commit-config.yaml` and run automatically before commits. 

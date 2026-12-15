@@ -52,3 +52,14 @@ repos:
         types: [python]
         args: ["format", "--check", "--diff"]
 
+      - id: shellcheck
+        name: shellcheck
+        entry: nix
+        language: system
+        types: [shell]
+        # pkgs/nixdiff's fragments have no shebang (writeShellApplication adds
+        # it, and already lints them at build time). Editing them, even a
+        # comment, changes nixdiff's store path and therefore every host's
+        # system closure, so they are left alone rather than annotated.
+        exclude: ^pkgs/nixdiff/
+        args: ["run", "nixpkgs#shellcheck", "--"]
