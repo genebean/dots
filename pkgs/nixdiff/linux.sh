@@ -1,4 +1,7 @@
-cd ~/repos/dots
+# shellcheck shell=bash
+# writeShellApplication adds the real shebang at build time, so this
+# directive tells the linters in pre-commit and CI which dialect to use.
+cd ~/repos/dots || exit
 
 # shellcheck source=/dev/null
 source /etc/os-release

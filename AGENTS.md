@@ -566,6 +566,19 @@ nix run nixpkgs#ruff -- check .
 nix run nixpkgs#ruff -- format --check --diff .
 ```
 
+Before pushing any `.sh` change (e.g. the `pkgs/*/*.sh` scripts that
+`writeShellApplication` loads as the program body):
+
+```bash
+git ls-files -z -- '*.sh' | xargs -0 nix run nixpkgs#shellcheck --
+```
+
+Fragments that `writeShellApplication` wraps (e.g. `pkgs/nixdiff`) have no
+shebang, so they start with a `# shellcheck shell=bash` directive. Shellcheck
+treats any comment that begins `# shellcheck ` as a directive, so don't start
+prose comments that way. Editing `pkgs/nixdiff` changes every host's closure
+hash, which is expected and fine - it just rebuilds.
+
 Pre-commit hooks enforce all of the above automatically after `pre-commit
 install`. CI (`.github/workflows/validate.yml`) mirrors the same checks.
 

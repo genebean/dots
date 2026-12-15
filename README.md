@@ -125,7 +125,7 @@ This repo uses the following tools for code quality:
 - **deadnix** - Finds unused code in Nix files.
 - **nixfmt** - Formats Nix files. Run `nix fmt .` to format all files.
 - **ruff** - Lints and formats Python files (e.g. `pkgs/*/generator.py`-style scripts).
-- **shellcheck** - Lints shell scripts (`*.sh`, including the ones `pkgs/` loads into `writeShellApplication`; `pkgs/nixdiff` is excluded, see `.pre-commit-config.yaml`).
+- **shellcheck** - Lints shell scripts (`*.sh`, including the ones `pkgs/` loads into `writeShellApplication`).
 - **statix** - Checks Nix code for common issues and style problems.
 
 Pre-commit hooks are configured in `.pre-commit-config.yaml` and run automatically before commits. 
