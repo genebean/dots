@@ -58,9 +58,21 @@ SSHing in and running `nixup` by hand, use
 [deploy-rs](https://github.com/serokell/deploy-rs):
 
 ```bash
-nix run .#deploy-rs -- .#<host>                # build, copy, activate, confirm
-nix run .#deploy-rs -- .#<host> --dry-activate # preview without switching
+deploy .#<host>                # build, copy, activate, confirm
+deploy .#<host> --dry-activate # preview without switching
 ```
+
+`deploy` is installed on `mightymac` and the home-manager-only hosts. On any
+other machine, `nix run .#deploy-rs -- .#<host>` runs the same binary. It is
+nixpkgs' deploy-rs, served from cache.nixos.org, so nothing compiles: the
+deploy-rs flake's own build is in no binary cache and compiles ~70 Rust
+crates, both on the workstation and - through the `activate-rs` wrapper in
+each node's profile - on the target, which is painful on an SD-card host like
+pigate. `lib/mkDeployNode.nix` overlays nixpkgs' package into deploy-rs's
+`activate.*` helpers (the override deploy-rs's own README documents) so the
+wrapper uses it too. `nix run .#deploy-with-retry -- .#<host>` wraps
+`deploy` and, if the first attempt fails, waits for SSH to come back and tries
+once more.
 
 Every node in `deploy.nodes` (`flake.nix`) builds itself (`remoteBuild =
 true`), so this can be run from any machine that can reach the target over
@@ -88,7 +100,8 @@ their existing `darwin-rebuild`/`home-manager switch` workflows.
 Hosts that must never compile anything themselves (pigate, a Raspberry Pi on
 an SD card) pull everything from the self-hosted Attic cache. CI usually
 pushes the system closure first, but it only runs on pull requests and a
-weekly sweep, and it never builds deploy-rs's own activation closure - so a
+weekly sweep, and it never builds the deploy-rs profile (system closure plus the small
+`activate-rs` wrapper) - so a
 missing path silently gets built on the target. `cache-host` closes that gap
 from the workstation, before deploying:
 
@@ -515,8 +528,8 @@ This is the verified, current procedure - confirmed end-to-end while onboarding
 
 16. **Deploy via `deploy-rs` going forward**:
     ```bash
-    nix run .#deploy-rs -- .#<hostname> --dry-activate --skip-checks
-    nix run .#deploy-rs -- .#<hostname> --skip-checks
+    deploy .#<hostname> --dry-activate --skip-checks
+    deploy .#<hostname> --skip-checks
     ```
 
 ##### Notes

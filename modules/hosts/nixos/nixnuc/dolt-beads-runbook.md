@@ -86,9 +86,9 @@ extracting it back over `.beads/` and reverting to embedded mode.
 ## 2. Deploy the server (dry-activate first)
 
 ```sh
-nix run .#deploy-rs -- .#nixnuc --dry-activate --skip-checks --hostname <nixnuc-lan-ip>
+deploy .#nixnuc --dry-activate --skip-checks --hostname <nixnuc-lan-ip>
 # review output, then:
-nix run .#deploy-rs -- .#nixnuc --skip-checks --hostname <nixnuc-lan-ip>
+deploy .#nixnuc --skip-checks --hostname <nixnuc-lan-ip>
 ```
 
 At this point the server is running with **no users provisioned except

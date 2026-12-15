@@ -6,7 +6,8 @@
 # read-only token. CI usually pushes the system closure first, but it only
 # runs on pull requests and a weekly sweep, and it does not build the
 # deploy-rs activation closure (`deploy.nodes.<host>.profiles.system.path`)
-# at all. If anything is missing, `deploy-rs` silently builds it on the
+# at all (the deploy-rs binary inside it is nixpkgs' cached build, so only
+# the small wrapper script can be missing). If anything is missing, `deploy-rs` silently builds it on the
 # target host. This command closes that gap from the workstation.
 #
 # What it does, in order:

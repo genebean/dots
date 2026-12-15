@@ -1,11 +1,10 @@
-{ pkgs, inputs }:
-let
-  deploy-rs = inputs.deploy-rs.packages.${pkgs.stdenv.hostPlatform.system}.deploy-rs;
-in
+{ pkgs }:
+# Uses nixpkgs' deploy-rs (cached), not the deploy-rs flake's own build, which
+# is in no binary cache - see lib/mkDeployNode.nix.
 pkgs.writeShellApplication {
   name = "deploy-with-retry";
   runtimeInputs = [
-    deploy-rs
+    pkgs.deploy-rs
     pkgs.nix
     pkgs.openssh
   ];

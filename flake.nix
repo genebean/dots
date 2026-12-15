@@ -369,7 +369,7 @@
         };
       }; # end nixosConfigurations
 
-      # Codified remote deploys (`nix run .#deploy-rs -- .#<host>`) - see
+      # Codified remote deploys (`deploy .#<host>`) - see
       # sshUser/profiles.system wiring in lib/mkDeployNode.nix. Every node
       # builds itself (remoteBuild = true) so the deploy can be invoked
       # from any machine that can reach the target over SSH, not just
@@ -484,7 +484,11 @@
         in
         import ./pkgs { inherit inputs pkgs; }
         // {
-          deploy-rs = inputs.deploy-rs.packages.${system}.deploy-rs;
+          # nixpkgs' build, not the deploy-rs flake's own: that one is in no
+          # binary cache and compiles from source (see lib/mkDeployNode.nix).
+          # `nix run .#deploy-rs` still works as a fallback on a machine that
+          # has not got `deploy` installed.
+          inherit (pkgs) deploy-rs;
           # Rendered from the same evaluated option tree every host actually
           # gets (gene-x86_64-linux, not system-dependent - genebean.*'s
           # declared options/descriptions are platform-invariant text, so

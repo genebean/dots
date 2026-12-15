@@ -32,6 +32,7 @@
   environment = {
     systemPackages = with pkgs; [
       chart-testing
+      deploy-rs
       golangci-lint
       goreleaser
       inputs.nixos-anywhere.packages.${pkgs.stdenv.hostPlatform.system}.default

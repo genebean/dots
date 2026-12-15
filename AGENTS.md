@@ -129,10 +129,16 @@ SSH connectivity. See the [Deploying](README.md#deploying) section of
 `README.md` for full details, usage, and scope.
 
 ```bash
-nix run .#deploy-rs -- .#<hostname>                # build, copy, activate, confirm
-nix run .#deploy-rs -- .#<hostname> --dry-activate # preview without switching
-nix run .#deploy-rs -- .#<hostname> --skip-checks  # required when running from mightymac (see README)
+deploy .#<hostname>                # build, copy, activate, confirm
+deploy .#<hostname> --dry-activate # preview without switching
+deploy .#<hostname> --skip-checks  # required when running from mightymac (see README)
 ```
+
+`deploy` is nixpkgs' (cached) deploy-rs, installed on mightymac and the
+home-manager-only hosts. Elsewhere use `nix run .#deploy-rs -- .#<hostname>`,
+which is the same binary. Do not switch deploy-rs back to the flake input's
+own package: it is in no binary cache and compiles from source on the
+workstation and on the target (see `lib/mkDeployNode.nix`).
 
 For hosts/scenarios outside deploy-rs's scope, or as a manual fallback,
 `nixos-rebuild` can also be invoked directly - available natively on NixOS
