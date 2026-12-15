@@ -17,6 +17,7 @@ let
   # 192.168.23.96/27) - a separate trust domain from nixnuc's backend_ip
   # above, not just a different host.
   star1_grafana_ip = "192.168.23.101";
+  star1_tempo_ip = "192.168.23.103";
   star1_victorialogs_ip = "192.168.23.98";
   star1_victoriametrics_ip = "192.168.23.100";
 in
@@ -317,6 +318,24 @@ in
             https   "max-age=31536000;";
         }
         add_header Strict-Transport-Security $hsts_header;
+
+        # tempo.${home_domain}'s "/" location (below) needs to send the
+        # exact same request to one of two different nginx directives
+        # depending on what's inside it - Grafana's Tempo datasource
+        # reuses this single URL for both plain HTTP/1.1 REST calls
+        # (search, tag lookups, trace fetch) AND gRPC-framed streaming
+        # calls (TraceQL search/metrics streaming), and unlike REST,
+        # gRPC has no concept of a URL path prefix to route on - every
+        # gRPC call's :path is fixed by its proto method name
+        # (e.g. /tempopb.StreamingQuerier/Search), so content-type is
+        # the only thing available to tell the two apart at this single
+        # shared location. ~^application/grpc (not an exact match) also
+        # catches the application/grpc+proto and application/grpc+json
+        # variants real gRPC clients can send.
+        map $http_content_type $tempo_is_grpc {
+            default 0;
+            "~^application/grpc" 1;
+        }
 
         # Rate-limit the ytdlfin health endpoint so unauthenticated bots
         # can't hammer it. Uptime Kuma polls once per minute; 6r/m gives
@@ -707,6 +726,59 @@ in
           acmeRoot = null;
           forceSSL = true;
           locations."/".proxyPass = "http://${backend_ip}:80";
+        };
+        # A dedicated vhost, not a /tempo subpath on monitoring.${home_domain}
+        # above - a real protocol-level constraint, not a style choice.
+        # gRPC targets are bare host:port with no URL-path concept at all
+        # (every call's :path is fixed by its proto method name); a client
+        # dialing https://monitoring.${home_domain}/tempo would still send
+        # its gRPC calls to monitoring.${home_domain}:443 with no /tempo
+        # prefix, landing on that vhost's own root instead of any /tempo
+        # location block here. Giving Tempo its own vhost root sidesteps
+        # this entirely - confirmed against Grafana's Tempo datasource
+        # troubleshooting docs ("Grafana derives the gRPC connection for
+        # streaming from the same URL" as the plain HTTP one) and basic
+        # gRPC/HTTP2 semantics.
+        #
+        # basicAuthFile is deliberately NOT set here - star1-tempo's own
+        # nginx (containers/tempo.nix on star1) already gates both the
+        # REST and gRPC paths with the same credential; the Authorization
+        # header passes through this hop unmodified (nginx forwards it by
+        # default), so duplicating basic auth here would just be checked
+        # twice for no benefit.
+        #
+        # The "/" location uses plain extraConfig, not the typed
+        # locations."/".proxyPass option - ordering matters here (the
+        # conditional grpc_pass must appear BEFORE the fallback proxy_pass
+        # line, since nginx falls through to it only when the `if` above
+        # didn't already complete the request), and the typed proxyPass
+        # option would always place its own proxy_pass line first,
+        # ahead of whatever extraConfig adds.
+        "tempo.${home_domain}" = {
+          listen = [
+            {
+              inherit (config.genebean.ports.https) port;
+              addr = "0.0.0.0";
+              ssl = true;
+            }
+          ];
+          enableACME = true;
+          acmeRoot = null;
+          forceSSL = true;
+          http2 = true;
+          locations."/".extraConfig = ''
+            if ($tempo_is_grpc) {
+              grpc_pass grpc://${star1_tempo_ip}:${toString config.genebean.ports.tempo.port};
+            }
+            proxy_pass http://${star1_tempo_ip}:${toString config.genebean.ports.tempo.port};
+
+            # Generous timeouts - a TraceQL search/metrics stream can
+            # legitimately stay open far longer than nginx's 60s proxy/
+            # grpc defaults, since it holds the connection while results
+            # trickle in rather than returning one prompt response.
+            grpc_read_timeout 300s;
+            grpc_send_timeout 300s;
+          '';
         };
         # social-reader-mcp-https stays on nixnuc (see its default.nix) -
         # it's LAN-only (restricted to tcan-left by source IP, never

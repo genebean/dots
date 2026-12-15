@@ -35,6 +35,7 @@ let
   subvolumeNames = [
     "grafana"
     "postgres"
+    "tempo"
     "victorialogs"
     "victoriametrics"
   ];

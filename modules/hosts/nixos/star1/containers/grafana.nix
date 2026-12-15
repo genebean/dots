@@ -34,6 +34,7 @@ let
     "grafana_postgres_password"
     "grafana_secret_key"
     "logshipper_victorialogs_pw"
+    "tempo_basic_auth_pw"
   ];
 in
 {
@@ -97,8 +98,16 @@ in
           # this VLAN (br-observe, 192.168.23.96/27) to pigate's DMZ
           # (192.168.23.2) on 443 - not previously needed, since nothing
           # on this VLAN had to reach pigate directly before.
+          #
+          # tempo.${home_domain} needs the identical pin, same reasoning -
+          # the Tempo datasource below (url) now goes out through pigate's
+          # dedicated tempo vhost (pigate/default.nix) rather than
+          # star1-tempo's own VLAN address directly, so it's a second
+          # consumer of that same already-open VLAN-to-DMZ firewall path,
+          # not a new one.
           extraHosts = ''
             192.168.23.2 id.${home_domain}
+            192.168.23.2 tempo.${home_domain}
           '';
           firewall.allowedTCPPorts = [ port ];
           interfaces.eth0.ipv4.addresses = [
@@ -159,6 +168,56 @@ in
                   uid = "VictoriaLogs";
                   # star1-victorialogs, same VLAN - unchanged by this move.
                   url = "http://192.168.23.98:${toString victorialogsPort}";
+                }
+                {
+                  access = "proxy";
+                  basicAuth = true;
+                  # Matches the fixed htpasswd username tempo.nix's nginx
+                  # layer was provisioned with - Tempo's own module has
+                  # no auth option to match the way VictoriaLogs' does,
+                  # so this authenticates against the nginx reverse-proxy
+                  # layer in front of it instead (tempo.nix).
+                  basicAuthUser = "tempo";
+                  # Confirmed live, 2026-12-14: Grafana's built-in Tempo
+                  # datasource's gRPC client (used for TraceQL search/
+                  # metrics streaming, and the "tags"/"tag-values" resource
+                  # calls behind the query builder's autocomplete) requires
+                  # TLS whenever basic auth is set, even though the plain
+                  # HTTP REST calls (search, trace fetch, tags) work fine
+                  # over http:// - a known Grafana behavior/bug (grafana/
+                  # grafana#111770, #122672). The url below now goes
+                  # through pigate's own tempo.${home_domain} vhost (real
+                  # Let's Encrypt cert, same pattern as monitoring.${home_domain}),
+                  # not star1-tempo's VLAN address directly, specifically
+                  # to satisfy this - a plain VLAN-internal "disable
+                  # streaming" fix was tried first and worked, but genuine
+                  # TLS end-to-end was worth the one-time pigate vhost
+                  # setup to get real streaming/autocomplete working.
+                  jsonData = {
+                    # Node graph is the UI toggle for the same underlying
+                    # service-graphs metrics as serviceMap below - no
+                    # separate backend cost, just a display option.
+                    nodeGraph.enabled = true;
+                    # Points the Service graph panel at the datasource
+                    # actually holding the metrics Tempo's metrics-generator
+                    # writes (tempo.nix's own span-metrics/service-graphs
+                    # processors, remote-written to VictoriaMetrics) -
+                    # without this, the generated metrics exist but Grafana
+                    # has no way to know which datasource to read them back
+                    # from for this one panel.
+                    serviceMap.datasourceUid = "VictoriaMetrics";
+                    streamingEnabled = {
+                      metrics = true;
+                      search = true;
+                    };
+                  };
+                  name = "Tempo";
+                  secureJsonData.basicAuthPassword = "$__file{/run/secrets/tempo_basic_auth_pw}";
+                  type = "tempo";
+                  uid = "Tempo";
+                  # Resolves to pigate's DMZ address via extraHosts above,
+                  # not the public IP - same split-DNS reasoning as id.${home_domain}.
+                  url = "https://tempo.${home_domain}";
                 }
               ];
             };
@@ -273,15 +332,23 @@ in
   # that copy is chowned to postgres's uid instead, since one host-side
   # file can't satisfy two containers' different consuming uids at once.
   sops.secrets = lib.genAttrs secretNames (_: {
+    # gid 999 comes from this file's own pin above (users.groups.grafana.gid),
+    # not NixOS's grafana module - unlike uid 196 below, grafana's gid isn't
+    # a registry-backed constant (nixos/modules/misc/ids.nix has it commented
+    # out as unused), so there's no config.ids.gids.grafana to read instead.
+    # Read back from the container's own evaluated config so this stays in
+    # sync automatically if that pin above ever changes.
     gid = config.containers.star1-grafana.config.users.groups.grafana.gid;
     restartUnits = [ "container@star1-grafana.service" ];
     sopsFile = ../../../../shared/secrets.yaml;
-    # Read back from the container's own evaluated config rather than
-    # hardcoding 196 - containers.<name>.config is a readable nested
-    # option value from this (outer) scope, even though the reverse
-    # (the container's own config reading host-level options like
-    # genebean.ports) doesn't work. Stays correct automatically if
-    # NixOS's grafana module ever changes its own default.
-    uid = config.containers.star1-grafana.config.users.users.grafana.uid;
+    # config.ids.uids.grafana, not
+    # config.containers.star1-grafana.config.users.users.grafana.uid - uid
+    # 196 comes from this single static registry (nixos/modules/misc/ids.nix),
+    # which NixOS's grafana module reads from rather than hardcoding a
+    # literal, and which is merged into every config tree (host and every
+    # container alike) regardless of whether grafana is even enabled there -
+    # so it's reachable directly from this host-level scope, no need to dig
+    # into the container's own evaluated config at all.
+    uid = config.ids.uids.grafana;
   });
 }

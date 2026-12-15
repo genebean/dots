@@ -81,6 +81,14 @@
           "subvolumes/storage/postgres" = {
             mountpoint = "/storage/postgres";
           };
+          # Tempo's trace blocks/WAL, bind-mounted into the star1-tempo
+          # container at /var/lib/tempo (containers/tempo.nix) - same
+          # reasoning as the grafana entry above for why it's nested
+          # under "subvolumes/storage" rather than a true top-level
+          # sibling.
+          "subvolumes/storage/tempo" = {
+            mountpoint = "/storage/tempo";
+          };
           # victorialogs' actual data dir, bind-mounted into the
           # star1-victorialogs container at /var/lib/victorialogs
           # (containers/victorialogs.nix) - off the small NVMe root and
@@ -197,6 +205,7 @@
     "/storage".neededForBoot = lib.mkForce false;
     "/storage/grafana".neededForBoot = lib.mkForce false;
     "/storage/postgres".neededForBoot = lib.mkForce false;
+    "/storage/tempo".neededForBoot = lib.mkForce false;
     "/storage/victorialogs".neededForBoot = lib.mkForce false;
     "/storage/victoriametrics".neededForBoot = lib.mkForce false;
   };
