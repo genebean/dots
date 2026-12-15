@@ -134,7 +134,7 @@ if ! is_cached; then
 fi
 
 echo "Done: $host's deploy closure is now in Attic. Deploy with:"
-echo "  nix run .#deploy-rs -- .#$host --skip-checks"
+echo "  deploy .#$host --skip-checks"
 
 # Only after the cache is confirmed to have it: the local copy was only
 # ever a staging area for the push. A failed run above exits first and
