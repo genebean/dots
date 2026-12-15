@@ -57,9 +57,6 @@ repos:
         entry: nix
         language: system
         types: [shell]
-        # pkgs/nixdiff's fragments have no shebang (writeShellApplication adds
-        # it, and already lints them at build time). Editing them, even a
-        # comment, changes nixdiff's store path and therefore every host's
-        # system closure, so they are left alone rather than annotated.
-        exclude: ^pkgs/nixdiff/
+        # Fragments loaded by writeShellApplication (e.g. pkgs/nixdiff) have no
+        # shebang; they carry a `# shellcheck shell=bash` directive instead.
         args: ["run", "nixpkgs#shellcheck", "--"]
