@@ -1276,6 +1276,181 @@ true
 
 
 
+## genebean\.programs\.nh\.enable
+
+
+
+Whether to enable the nh CLI (Nix helper), configured for this repo\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+
+
+*Example:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [modules/genebean/home/programs/nh\.nix](../modules/genebean/home/programs/nh.nix)
+
+
+
+## genebean\.programs\.nh\.clean\.enable
+
+
+
+Whether to enable scheduled Nix store cleanup with ` nh clean `\. On NixOS this is a root
+system timer (` nh clean all `) plus auto-optimise-store and
+min-free/max-free; on other platforms it is a user timer
+(` nh clean user `)\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+
+
+*Example:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [modules/genebean/home/programs/nh\.nix](../modules/genebean/home/programs/nh.nix)
+
+
+
+## genebean\.programs\.nh\.clean\.dates
+
+
+
+How often cleanup runs\. systemd\.time(7) format on Linux; on macOS it
+must be one of hourly, daily, weekly, monthly, semiannually or
+annually\. Weekly is plenty: flash wear comes from writing new store
+paths, not from deleting old ones, so running more often saves
+nothing\.
+
+
+
+*Type:*
+(optionally newline-terminated) single-line string
+
+
+
+*Default:*
+
+```nix
+"weekly"
+```
+
+*Declared by:*
+ - [modules/genebean/home/programs/nh\.nix](../modules/genebean/home/programs/nh.nix)
+
+
+
+## genebean\.programs\.nh\.clean\.keep
+
+
+
+Always keep at least this many generations per profile, however old
+they are\. This is the rollback floor on headless hosts, and the
+reason this uses nh rather than nix\.gc\.automatic (whose
+–delete-older-than has no such floor)\.
+
+
+
+*Type:*
+positive integer, meaning >0
+
+
+
+*Default:*
+
+```nix
+3
+```
+
+*Declared by:*
+ - [modules/genebean/home/programs/nh\.nix](../modules/genebean/home/programs/nh.nix)
+
+
+
+## genebean\.programs\.nh\.clean\.keepSince
+
+
+
+Also keep every generation and gcroot newer than this (nh duration, e\.g\. 7d)\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"7d"
+```
+
+*Declared by:*
+ - [modules/genebean/home/programs/nh\.nix](../modules/genebean/home/programs/nh.nix)
+
+
+
+## genebean\.programs\.nh\.flake
+
+
+
+Path exported as NH_FLAKE, used by ` nh os/home/darwin switch|build `
+as the default flake\. Defaults to the usual checkout location\. Set it
+to null on a host with no checkout (for example pigate, which is
+deployed with deploy-rs from a workstation): no NH_FLAKE is exported
+at all, rather than one pointing at a directory that does not exist\.
+` nh clean ` never reads it, so cleanup works either way\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+"${config.home.homeDirectory}/repos/dots"
+```
+
+*Declared by:*
+ - [modules/genebean/home/programs/nh\.nix](../modules/genebean/home/programs/nh.nix)
+
+
+
 ## genebean\.programs\.nixdiff\.enable
 
 
@@ -2748,8 +2923,6 @@ string
 
 ## genebean\.services\.hermesAgents\.\<name>\.githubApps
 
-
-
 GitHub Apps this agent mints short-lived installation tokens
 from\. Each entry gets its own self-rescheduling root-run
 minting service + OnCalendar backstop timer, writing only the
@@ -2883,6 +3056,8 @@ string
 
 
 ## genebean\.services\.hermesAgents\.\<name>\.hermesSettings
+
+
 
 Merged over the shared services\.hermes-agent\.settings defaults\.
 

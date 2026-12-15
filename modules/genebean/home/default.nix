@@ -29,6 +29,7 @@
     ./programs/mcp-nixos.nix
     ./programs/meld.nix
     ./programs/mkvtoolnix.nix
+    ./programs/nh.nix
     ./programs/nixdiff.nix
     ./programs/mqtt-explorer.nix
     ./programs/mumble.nix
