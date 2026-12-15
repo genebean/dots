@@ -187,14 +187,24 @@ in
   # YAML key - has to be set explicitly to the yamlKey instead, or this
   # would look up a key by the wrong name and fail to find a secret
   # named "grafana_postgres_password_for_postgres" in the sops file).
+  #
+  # config.ids.uids.postgres/config.ids.gids.postgres, not
+  # config.containers.star1-postgres.config.users.*.postgres.* - uid 71
+  # and gid 71 both come from this single static registry
+  # (nixos/modules/misc/ids.nix), which postgresql's own module reads
+  # from rather than hardcoding a literal, and which is merged into
+  # every config tree (host and every container alike) regardless of
+  # whether postgresql is even enabled there - so it's reachable
+  # directly from this host-level scope, no need to dig into the
+  # container's own evaluated config at all.
   sops.secrets = lib.mapAttrs' (
     role: yamlKey:
     lib.nameValuePair (hostSecretName yamlKey) {
-      gid = config.containers.star1-postgres.config.users.groups.postgres.gid;
+      gid = config.ids.gids.postgres;
       key = yamlKey;
       restartUnits = [ "container@star1-postgres.service" ];
       sopsFile = ../../../../shared/secrets.yaml;
-      uid = config.containers.star1-postgres.config.users.users.postgres.uid;
+      uid = config.ids.uids.postgres;
     }
   ) roleSecrets;
 }

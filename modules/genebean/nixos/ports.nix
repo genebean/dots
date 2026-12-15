@@ -51,6 +51,16 @@
     photon = {
       port = 2322;
     };
+    # star1's tempo container (star1/containers/tempo.nix) - both its
+    # own nginx-fronted query API and OTLP/HTTP ingestion port, read
+    # from here by star1/containers/grafana.nix's datasource and
+    # (eventually) MLflow's own container config.
+    tempo = {
+      port = 3200;
+    };
+    tempo-otlp-http = {
+      port = 4318;
+    };
     # modules/shared/nixos/crowdsec.nix's own default (used on nixnuc,
     # hetznix01, hetznix02) - referenced from there rather than left as an
     # undocumented upstream default, so other services on those hosts can

@@ -11,6 +11,7 @@
     ./containers/grafana.nix
     ./containers/postgres.nix
     ./containers/syslog-vector.nix
+    ./containers/tempo.nix
     ./containers/victorialogs.nix
     ./containers/victoriametrics.nix
     ./disk-config.nix
@@ -58,7 +59,8 @@
 
   # VLAN 2331 ("observability" in UniFi) - 192.168.23.96/27, UDM SE at .97.
   # Carries the containers backing star1's observability/AI-gateway stack
-  # (VictoriaLogs first; VictoriaMetrics/Grafana, Tempo, LiteLLM to follow).
+  # (VictoriaLogs, VictoriaMetrics, Grafana, and Tempo landed; LiteLLM and
+  # MLflow - Tempo's intended primary trace source - to follow).
   # Kept separate from nixnuc's existing services VLAN on purpose: same
   # "only pigate may reach this" reachability model, but a different trust
   # domain on a different physical host - sharing one VLAN would let
@@ -156,6 +158,7 @@
   services.restic.backups.daily.paths = [
     "/storage/grafana"
     "/storage/postgres"
+    "/storage/tempo"
     "/storage/victorialogs"
     "/storage/victoriametrics"
   ];

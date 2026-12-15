@@ -194,10 +194,28 @@ created inside a container, NixOS won't force-reassign its uid on a later
 config change or even a full container restart (confirmed live, 2026-11-29 -
 a declared `uid = 999;` silently never took effect on an already-existing
 user). If an upstream NixOS module already hardcodes a fixed uid for its own
-service user (e.g. `postgresql` = 71, `grafana` = 196), don't fight it with
-your own override (causes a hard eval conflict) - read it back dynamically
-instead: `config.containers.<name>.config.users.users.<user>.uid` is a
-readable nested option value from the host's own scope, even though the
+service user (e.g. `postgresql` = 71, `grafana` = 196, `nginx` = 60), don't
+fight it with your own override (causes a hard eval conflict).
+
+Check `nixos/modules/misc/ids.nix` (upstream nixpkgs) first - most of these
+"hardcoded" values are actually the module reading `config.ids.uids.<name>`/
+`config.ids.gids.<name>`, a single static registry merged into *every* config
+tree (host and every container alike, regardless of whether that service is
+even enabled there), not a literal baked into the service's own module file.
+When that's the case, reference `config.ids.uids.<name>`/`config.ids.gids.<name>`
+directly from the host's own top-level scope - simpler than digging into the
+container's evaluated config, and it's how `containers/postgres.nix` and
+(for its uid) `containers/grafana.nix` do it. This only works when the
+registry actually has a live entry for that name - some entries are commented
+out as unused on one side only (e.g. `grafana`'s `gid` - the uid at 196 is
+live, but the matching gid line is `#grafana = 196; #unused`), meaning that
+side isn't registry-backed and must still be pinned/read back the older way
+below.
+
+When there's no registry entry at all (the uid/gid is genuinely self-pinned,
+not upstream-hardcoded - e.g. `victoriametrics.nix`'s `vmagent`), read it back
+dynamically instead: `config.containers.<name>.config.users.users.<user>.uid`
+is a readable nested option value from the host's own scope, even though the
 reverse (a container reading host-level custom options) isn't. Before
 picking a number to pin yourself, check it's actually free inside that
 specific container's own namespace (`cat /etc/passwd`/`/etc/group` live) -
