@@ -1,9 +1,10 @@
 # Keeps derived files in step with Renovate's regex-manager bumps.
 #
-# Two customManagers in .github/renovate.json edit a version string directly
-# and know nothing about the files derived from it:
-#   - hermes-agent's release tag in flake.nix  -> flake.lock must be re-locked
-#   - bead-me-up-scotty's scottyRev            -> its fetchFromGitHub sha256
+# Three customManagers in .github/renovate.json edit a version string
+# directly and know nothing about the files derived from it:
+#   - hermes-agent's release tag in flake.nix    -> flake.lock must be re-locked
+#   - determinate-nix's release tag in flake.nix -> flake.lock must be re-locked
+#   - bead-me-up-scotty's scottyRev              -> its fetchFromGitHub sha256
 # These used to be Renovate postUpgradeTasks, but allowedCommands is a
 # self-hosted-only setting and this repo runs on the Mend-hosted app, which
 # blocks arbitrary post-upgrade commands. The same fix now runs here and is
@@ -78,6 +79,23 @@ jobs:
             exit 0
           fi
           bash scripts/renovate-sync-flake-lock-input.sh hermes-agent
+
+      # Same for Determinate Nix's release tag (the determinate-nix input).
+      - name: Sync determinate-nix in flake.lock
+        run: |
+          set -euo pipefail
+
+          wanted="$(sed -n 's|.*url = "github:DeterminateSystems/nix-src/\(v[0-9.]*\)";.*|\1|p' flake.nix)"
+          locked="$(jq -r '.nodes[.nodes.root.inputs["determinate-nix"]].original.ref // ""' flake.lock)"
+          if [[ -z "$wanted" ]]; then
+            echo "determinate-nix tag not found in flake.nix; nothing to sync"
+            exit 0
+          fi
+          if [[ "$wanted" == "$locked" ]]; then
+            echo "flake.lock already tracks determinate-nix $wanted"
+            exit 0
+          fi
+          bash scripts/renovate-sync-flake-lock-input.sh determinate-nix
 
       # Recompute the fixed-output hash whenever the PR changed scottyRev.
       - name: Sync Bead Me Up, Scotty source hash

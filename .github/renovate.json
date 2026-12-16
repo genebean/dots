@@ -38,6 +38,17 @@
     },
     {
       "customType": "regex",
+      "description": "Track Determinate Nix's release tag pinned in flake.nix (determinate-nix input). The tag also sets the Determinate Nix version the home-manager-only hosts' daemon is pinned to (modules/hosts/home-manager-only/system.nix), so a bump moves both on the next nixup",
+      "managerFilePatterns": ["/^flake\\.nix$/"],
+      "matchStrings": [
+        "url = \"github:DeterminateSystems/nix-src/(?<currentValue>v[0-9.]+)\";"
+      ],
+      "depNameTemplate": "DeterminateSystems/nix-src",
+      "datasourceTemplate": "github-tags",
+      "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
       "description": "Track Bead Me Up, Scotty's release tag pinned in bead-me-up-scotty.nix - it's a fetchFromGitHub source pin built locally via podman, not a published image, so the generic OCI-image rule above never sees it",
       "managerFilePatterns": [
         "/^modules/hosts/nixos/nixnuc/containers/bead-me-up-scotty\\.nix$/"

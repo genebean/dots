@@ -71,6 +71,16 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Determinate Nix, for wrapping system-manager (packages.system-manager
+    # below) on home-manager-only Linux hosts, which run Determinate Nix.
+    # Pinned to a release tag and deliberately NOT following our nixpkgs:
+    # untouched, packages.<system>.default evaluates to exactly the store
+    # path Determinate built and serves from install.determinate.systems
+    # (signed with the cache.flakehub.com keys Determinate's own nix.conf
+    # already trusts), so it downloads instead of compiling Nix. Bump the
+    # tag alongside the hosts' own Determinate upgrades.
+    determinate-nix.url = "github:DeterminateSystems/nix-src/v3.25.0";
+
     genebean-neovim = {
       url = "github:genebean/neovim-flake";
       inputs.nixpkgs.follows = "nixpkgs-unstable";
@@ -557,7 +567,22 @@
               # that, just let nixos-render-docs warn on stderr.
               warningsAreErrors = false;
             }).optionsCommonMark;
-          system-manager = inputs.system-manager.packages.${system}.default;
+          # system-manager's wrapper puts its own `nix` first on PATH. By
+          # default that is nixpkgs' upstream Nix, which reads the host's
+          # Determinate-owned /etc/nix/nix.conf and warns "unknown setting
+          # 'lazy-trees'" on every nixup/nixdiff. Wrapping it with
+          # Determinate Nix instead also means it runs the same Nix as the
+          # daemon. The unwrapped package (nix from PATH) is not an option:
+          # `switch --sudo` runs the engine under sudo's secure_path, which
+          # has no nix on Ubuntu. Linux only - system-manager is Linux-only,
+          # and nix-src has no x86_64-darwin package.
+          system-manager =
+            if nixpkgs.lib.hasSuffix "-linux" system then
+              inputs.system-manager.packages.${system}.default.override {
+                nix = inputs.determinate-nix.packages.${system}.default;
+              }
+            else
+              inputs.system-manager.packages.${system}.default;
         }
       );
 

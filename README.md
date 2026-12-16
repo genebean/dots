@@ -118,6 +118,79 @@ not sign its outputs yet. Afterwards it runs `nix store gc` to free the local
 copy (`--no-gc` skips that). Run it from the same checkout you deploy from:
 the closure's store path depends on every tracked file.
 
+## Nix on each kind of host
+
+- **NixOS hosts** run the Nix from this flake's nixpkgs, configured through
+  `nix.settings`. It updates with every flake update.
+- **macOS (`mightymac`)** runs the Nix that nix-darwin installs from this
+  flake's nixpkgs, also configured through `nix.settings`, so it updates the
+  same way. It was first installed with Determinate's installer, but that
+  installed upstream Nix; it is not Determinate Nix.
+- **Home-manager-only hosts (Ubuntu)** run
+  [Determinate Nix](https://docs.determinate.systems/), installed with
+  Determinate's installer, which also runs its daemon (`determinate-nixd`).
+  The rest of this section is about these hosts.
+
+### Determinate Nix on home-manager-only hosts
+
+Determinate owns `/etc/nix/nix.conf` and replaces it on upgrades. This repo
+adds its own settings through `/etc/nix/nix.custom.conf`, which
+Determinate's `nix.conf` includes. system-manager writes that file from
+`modules/hosts/home-manager-only/system.nix`.
+
+One version, set in one place: the release tag of the `determinate-nix`
+input in `flake.nix` (`github:DeterminateSystems/nix-src/vX.Y.Z`). It
+controls two things:
+
+- **system-manager's own Nix.** `nixup` and `nixdiff` run
+  `.#system-manager`, which `flake.nix` wraps with this Determinate Nix.
+  system-manager's default wrapper uses nixpkgs' upstream Nix, which does
+  not know Determinate-only settings like `lazy-trees` in Determinate's
+  `nix.conf` and warns about them on every run.
+- **The daemon.** The `determinate-nix-version` system-manager unit runs
+  `determinate-nixd upgrade --version v<version>` whenever the installed
+  version differs from the input's. Determinate Nix has no auto-upgrade
+  setting, so nothing else updates it.
+
+**One-time setup per host: log in to FlakeHub.** `determinate-nixd`
+refuses to upgrade until the host is logged in to FlakeHub ("Determinate
+Nix is not logged in to FlakeHub, which is currently required for
+upgrading"), so on a host that isn't, the unit fails. Run
+`determinate-nixd login` once, paste a token from
+<https://flakehub.com/token/create>, then retry the unit with
+`sudo systemctl restart determinate-nix-version`. The login persists.
+
+`determinate-nixd status` also reports an error that `netrc-file` should
+be `/nix/var/determinate/netrc`. That comes from home-manager pointing
+the user-level `netrc-file` at the Attic credentials, and it is expected:
+Attic downloads and upgrades both work. Determinate's own route for extra
+credentials (`authentication.additionalNetrcSources` in
+`/etc/determinate/config.json`) is not used because the daemon refuses
+to start if a listed file is missing, and the Attic netrc is a
+home-manager sops secret that only exists after login.
+
+The input deliberately does not follow this flake's nixpkgs. Left as
+Determinate published it, it evaluates to the exact build Determinate
+serves from `install.determinate.systems`, so it downloads instead of
+compiling Nix.
+
+**Updating.** Renovate watches nix-src's release tags and opens a PR that
+bumps the tag in `flake.nix`. The `renovate-sync.yml` workflow re-locks
+`flake.lock` on that PR's branch. Merge it, then run `nixup` on the host:
+system-manager switches to the new Nix and the unit upgrades the daemon,
+which restarts it. To bump by hand instead, edit the tag and run
+`nix flake lock --update-input determinate-nix`.
+
+Do not run `sudo determinate-nixd upgrade` by hand. The unit pins in both
+directions and runs at every boot as well as on each `nixup` that changes
+the pin, so it would move the daemon back to the version in `flake.nix`.
+To check where things stand:
+
+```bash
+determinate-nixd version                      # installed vs. latest release
+journalctl -u determinate-nix-version         # what the unit last did
+```
+
 ## Formatting and CI
 
 This repo uses the following tools for code quality:

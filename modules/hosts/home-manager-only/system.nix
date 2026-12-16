@@ -1,9 +1,19 @@
-{ username, ... }:
+{
+  determinateNixVersion,
+  pkgs,
+  username,
+  ...
+}:
 {
   environment.etc = {
     "nix/nix.custom.conf".text = ''
       trusted-users = root ${username}
       accept-flake-config = true
+      # 500 MiB, same as the NixOS and darwin hosts' nix.settings - the
+      # 64 MiB default fills during large substitutions ("download buffer
+      # is full"). Daemon-side, so it belongs here, not in home-manager's
+      # per-user nix.conf.
+      download-buffer-size = 524288000
 
       # Add an include line here for each genebean system-manager module that
       # writes a file under /etc/nix/nix.conf.d/ so Determinate Nix picks it up.
@@ -33,5 +43,50 @@
         ${username} ALL=(root) NOPASSWD: /nix/store/*/bin/system-manager-engine *
       '';
     };
+  };
+
+  # Keeps the host's Determinate Nix (daemon and the default profile's nix)
+  # at the version of the determinate-nix flake input, which also supplies
+  # system-manager's own nix (packages.system-manager in flake.nix) - bump
+  # the input's tag (Renovate does) and nixup moves both together. Nothing
+  # else updates Determinate Nix here: determinate-nixd has no auto-upgrade
+  # setting. It pins in both directions - a newer version installed by hand
+  # is moved back to the pinned one on the next run of this unit.
+  #
+  # Runs at boot (system-manager.target) and on every activation where the
+  # unit changed: the version is baked into the script, so a new pin is a
+  # new unit, and system-manager restarts changed units
+  # (crates/system-manager-engine/src/activate/services.rs) - a plain
+  # `start` would be a no-op on an already-active oneshot. Needs
+  # network access to install.determinate.systems when it does upgrade, and
+  # the host must be logged in to FlakeHub once (`determinate-nixd login`):
+  # determinate-nixd refuses to upgrade otherwise. If either is missing,
+  # the unit fails and nixup reports it. See README.md's "Determinate Nix
+  # on home-manager-only hosts".
+  systemd.services.determinate-nix-version = {
+    after = [ "nix-daemon.service" ];
+    description = "Pin Determinate Nix to ${determinateNixVersion}";
+    serviceConfig = {
+      ExecStart = pkgs.writeShellScript "determinate-nix-version" ''
+        set -euo pipefail
+        wanted="${determinateNixVersion}"
+        # `determinate-nixd version` exits 1 when a newer release exists,
+        # so its status is ignored and only its output is parsed, e.g.
+        # "Determinate Nixd daemon version: 3.8.2".
+        current="$(/usr/local/bin/determinate-nixd version 2>&1 || true)"
+        current="$(printf '%s\n' "$current" | ${pkgs.gnused}/bin/sed -n 's/^Determinate Nixd daemon version: //p')"
+        if [ "$current" = "$wanted" ]; then
+          echo "Determinate Nix is already at $wanted"
+          exit 0
+        fi
+        echo "Moving Determinate Nix from ''${current:-unknown} to $wanted"
+        # The "v" prefix matches Determinate's documented example
+        # (`determinate-nixd upgrade --version v3.6.2`).
+        exec /usr/local/bin/determinate-nixd upgrade --version "v$wanted"
+      '';
+      RemainAfterExit = true;
+      Type = "oneshot";
+    };
+    wantedBy = [ "system-manager.target" ];
   };
 }
