@@ -172,6 +172,11 @@ jobs:
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
+      # Together with the PR-time `nixos` matrix above, this must cover
+      # every host in flake.nix's nixosConfigurations, so a channel bump
+      # is caught here on the weekly sweep (or a manual
+      # workflow_dispatch) rather than by hand at deploy time. When a
+      # host is added to the flake, add it to one of the two matrices.
       matrix:
         include:
           - host: bigboy
@@ -180,6 +185,16 @@ jobs:
           - host: hetznix02
             configuration: hetznix02
             runner: ubuntu-24.04-arm
+          - host: kiosk-entryway
+            configuration: kiosk-entryway
+            runner: ubuntu-latest
+          # Raspberry Pi 4 - aarch64, so an arm runner like pigate's.
+          - host: kiosk-gene-desk
+            configuration: kiosk-gene-desk
+            runner: ubuntu-24.04-arm
+          - host: star1
+            configuration: star1
+            runner: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - name: Read pinned private flake revision
