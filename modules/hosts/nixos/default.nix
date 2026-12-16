@@ -16,29 +16,36 @@
       bash
       zsh
     ];
-    systemPackages = with pkgs; [
-      age
-      claude-code
-      dconf2nix
-      file
-      ghostty.terminfo
-      iftop
-      inetutils
-      iotop
-      lsof
-      mosquitto
-      net-tools
-      python3
-      rclone
-      smartmontools
-      sops
-      ssh-to-age
-      sysstat
-      tailscale
-      unzip
-      wget
-      xidel
-    ];
+    systemPackages =
+      with pkgs;
+      [
+        age
+        file
+        ghostty.terminfo
+        iftop
+        inetutils
+        iotop
+        lsof
+        mosquitto
+        net-tools
+        smartmontools
+        sops
+        ssh-to-age
+        sysstat
+        tailscale
+        unzip
+        wget
+        xidel
+      ]
+      # Development tooling, gated by the same home-manager option as the
+      # user-level tooling (modules/genebean/home/dev-tools.nix) - off on
+      # the kiosks.
+      ++ lib.optionals config.home-manager.users.${username}.genebean.devTools.enable [
+        claude-code
+        dconf2nix
+        python3
+        rclone
+      ];
   };
 
   fonts.fontDir.enable = true;

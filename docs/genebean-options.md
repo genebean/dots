@@ -1,4 +1,28 @@
+## genebean\.devTools\.enable
+
+Whether to install the interactive development tooling (language toolchains, linters and language servers, cloud and forge CLIs, AI assistants, neovim)\. Turn off on appliance-style hosts nobody works on from the shell, where disk is small\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [modules/genebean/home/dev-tools\.nix](../modules/genebean/home/dev-tools.nix)
+
+
+
 ## genebean\.kiosk-hardware\.enable
+
+
 
 Whether to enable shared NixOS-level config for small headless kiosk boxes\.
 
@@ -2899,8 +2923,6 @@ string
 
 ## genebean\.services\.hermesAgents\.\<name>\.forgejoLogin\.url
 
-
-
 Forgejo instance URL to log in against\.
 
 
@@ -2922,6 +2944,8 @@ string
 
 
 ## genebean\.services\.hermesAgents\.\<name>\.githubApps
+
+
 
 GitHub Apps this agent mints short-lived installation tokens
 from\. Each entry gets its own self-rescheduling root-run

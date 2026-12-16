@@ -15,6 +15,10 @@ in
       "vfat"
     ]; # kiosk-gene-desk's full list - small enough to just share as-is rather than juggle per-host overrides
 
+    # Man pages and -doc outputs nobody reads on a kiosk - disk space
+    # matters more here (see modules/genebean/home/dev-tools.nix).
+    documentation.enable = false;
+
     hardware = {
       enableRedistributableFirmware = true;
       graphics.enable = true;
