@@ -103,7 +103,15 @@ in
           ProtectSystem = "strict";
           ProtectHome = true;
           PrivateTmp = true;
-          ReadWritePaths = [ dataDir ];
+          # backupDir too: dolt-beads-backup's `dolt backup sync-url` runs
+          # inside dataDir, where this server is live, so the CLI hands the
+          # command to the server - it is this process, not the backup
+          # unit, that writes the backup. Without it the sync fails with
+          # "Error 1105 ... read-only file system".
+          ReadWritePaths = [
+            backupDir
+            dataDir
+          ];
           # dolt writes a global user config to $HOME/.dolt regardless of
           # doltcfg_dir above - with ProtectHome, this system user's HOME
           # defaults to the read-only /var/empty, so dolt fails to start
