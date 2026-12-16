@@ -1,5 +1,6 @@
 {
   imports = [
+    ./dev-tools.nix
     ./kiosk-hardware.nix
     ./plasma.nix
     ./programs/angry-ip-scanner.nix
