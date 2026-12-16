@@ -35,26 +35,35 @@ in
       };
     };
 
-    systemd.services.restic-forget-kiosk-pre-reinstall = {
-      description = "Expire this kiosk's own pre-reinstall-tagged snapshots older than 45d (cheap - no prune)";
-      serviceConfig = {
-        Type = "oneshot";
-        EnvironmentFile = config.sops.secrets.restic_env.path;
-        # Reuses genebean.services.restic's own cache dir (same repo) -
-        # see that module's resticEnv comment for why this matters.
-        CacheDirectory = "restic-backups-daily";
-        CacheDirectoryMode = "0700";
+    # Same lock contention as genebean.services.restic's forget jobs -
+    # see the comment on its systemd block: retry the lock, and stagger
+    # the timer per host.
+    systemd = {
+      services.restic-forget-kiosk-pre-reinstall = {
+        description = "Expire this kiosk's own pre-reinstall-tagged snapshots older than 45d (cheap - no prune)";
+        serviceConfig = {
+          Type = "oneshot";
+          EnvironmentFile = config.sops.secrets.restic_env.path;
+          # Reuses genebean.services.restic's own cache dir (same repo) -
+          # see that module's resticEnv comment for why this matters.
+          CacheDirectory = "restic-backups-daily";
+          CacheDirectoryMode = "0700";
+        };
+        environment = {
+          RESTIC_REPOSITORY_FILE = config.sops.secrets.restic_repo.path;
+          RESTIC_PASSWORD_FILE = config.sops.secrets.restic_password.path;
+          RESTIC_CACHE_DIR = "/var/cache/restic-backups-daily";
+        };
+        script = ''
+          ${lib.getExe pkgs.restic} forget --retry-lock 2h \
+            --tag pre-reinstall --host ${config.networking.hostName} --keep-within 45d
+        '';
+        startAt = "daily";
       };
-      environment = {
-        RESTIC_REPOSITORY_FILE = config.sops.secrets.restic_repo.path;
-        RESTIC_PASSWORD_FILE = config.sops.secrets.restic_password.path;
-        RESTIC_CACHE_DIR = "/var/cache/restic-backups-daily";
+      timers.restic-forget-kiosk-pre-reinstall.timerConfig = {
+        FixedRandomDelay = true;
+        RandomizedDelaySec = "3h";
       };
-      script = ''
-        ${lib.getExe pkgs.restic} forget \
-          --tag pre-reinstall --host ${config.networking.hostName} --keep-within 45d
-      '';
-      startAt = "daily";
     };
 
     genebean.programs.kiosk-restic-full-restore = {

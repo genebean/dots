@@ -69,57 +69,82 @@ in
       };
     };
 
-    systemd.services = {
-      restic-forget-daily = {
-        description = "Forget old restic snapshots for this host only (cheap - no prune)";
-        after = [ "restic-backups-daily.service" ];
-        wants = [ "network-online.target" ];
-        serviceConfig = {
-          Type = "oneshot";
-          EnvironmentFile = config.sops.secrets.restic_env.path;
-          CacheDirectory = "restic-backups-daily";
-          CacheDirectoryMode = "0700";
+    systemd = {
+      # Every job below takes the shared repo's exclusive lock (forget,
+      # prune), and every host runs the same jobs against that one repo.
+      # They used to fire at exactly 00:00 on every host (startAt =
+      # "daily", no stagger, no lock retry), so all but one failed every
+      # night with "repo already locked, waiting up to 0s" - the same
+      # collision the backup timer above hit on 2026-10-18, but never
+      # fixed for these. Each now waits for the lock (--retry-lock) and
+      # gets its own stable per-host offset (timers below).
+      services = {
+        restic-forget-daily = {
+          description = "Forget old restic snapshots for this host only (cheap - no prune)";
+          after = [ "restic-backups-daily.service" ];
+          wants = [ "network-online.target" ];
+          serviceConfig = {
+            Type = "oneshot";
+            EnvironmentFile = config.sops.secrets.restic_env.path;
+            CacheDirectory = "restic-backups-daily";
+            CacheDirectoryMode = "0700";
+          };
+          environment = resticEnv;
+          script = ''
+            ${lib.getExe pkgs.restic} forget --retry-lock 2h \
+              --host ${config.networking.hostName} \
+              --keep-daily 7 --keep-weekly 5 --keep-monthly 6 --keep-tag pre-reinstall
+          '';
+          startAt = "daily";
         };
-        environment = resticEnv;
-        script = ''
-          ${lib.getExe pkgs.restic} forget \
-            --host ${config.networking.hostName} \
-            --keep-daily 7 --keep-weekly 5 --keep-monthly 6 --keep-tag pre-reinstall
-        '';
-        startAt = "daily";
+
+        # Deliberately host-UNscoped: this is the fleet-wide safety net
+        # for pre-reinstall tags, including from a host that's since been
+        # fully decommissioned and can no longer run its own forget.
+        restic-forget-pre-reinstall-backstop = {
+          description = "Fleet-wide backstop: expire any pre-reinstall-tagged snapshot older than 1y, any host (cheap - no prune)";
+          serviceConfig = {
+            Type = "oneshot";
+            EnvironmentFile = config.sops.secrets.restic_env.path;
+            CacheDirectory = "restic-backups-daily";
+            CacheDirectoryMode = "0700";
+          };
+          environment = resticEnv;
+          script = ''
+            ${lib.getExe pkgs.restic} forget --retry-lock 2h --tag pre-reinstall --keep-within 1y
+          '';
+          startAt = "daily";
+        };
+      }
+      // lib.optionalAttrs cfg.enablePruneJob {
+        restic-fleet-prune = {
+          description = "Reclaim space for the whole shared restic repo (all hosts' data) - the one place this runs fleet-wide";
+          after = [ "restic-forget-daily.service" ]; # best-effort ordering only - prune is always safe regardless of timing, this just makes it more effective
+          serviceConfig = {
+            Type = "oneshot";
+            EnvironmentFile = config.sops.secrets.restic_env.path;
+            CacheDirectory = "restic-backups-daily";
+            CacheDirectoryMode = "0700";
+          };
+          environment = resticEnv;
+          script = "${lib.getExe pkgs.restic} prune --retry-lock 2h";
+          startAt = "04:00"; # later than every host's own daily/forget schedule
+        };
       };
 
-      # Deliberately host-UNscoped: this is the fleet-wide safety net
-      # for pre-reinstall tags, including from a host that's since been
-      # fully decommissioned and can no longer run its own forget.
-      restic-forget-pre-reinstall-backstop = {
-        description = "Fleet-wide backstop: expire any pre-reinstall-tagged snapshot older than 1y, any host (cheap - no prune)";
-        serviceConfig = {
-          Type = "oneshot";
-          EnvironmentFile = config.sops.secrets.restic_env.path;
-          CacheDirectory = "restic-backups-daily";
-          CacheDirectoryMode = "0700";
+      # startAt above only sets OnCalendar; these add the same stable
+      # per-host offset the backup timer uses (FixedRandomDelay: derived
+      # from machine ID + unit name). restic-fleet-prune keeps its fixed
+      # 04:00 - it runs on one host only, and --retry-lock covers it.
+      timers = {
+        restic-forget-daily.timerConfig = {
+          FixedRandomDelay = true;
+          RandomizedDelaySec = "3h";
         };
-        environment = resticEnv;
-        script = ''
-          ${lib.getExe pkgs.restic} forget --tag pre-reinstall --keep-within 1y
-        '';
-        startAt = "daily";
-      };
-    }
-    // lib.optionalAttrs cfg.enablePruneJob {
-      restic-fleet-prune = {
-        description = "Reclaim space for the whole shared restic repo (all hosts' data) - the one place this runs fleet-wide";
-        after = [ "restic-forget-daily.service" ]; # best-effort ordering only - prune is always safe regardless of timing, this just makes it more effective
-        serviceConfig = {
-          Type = "oneshot";
-          EnvironmentFile = config.sops.secrets.restic_env.path;
-          CacheDirectory = "restic-backups-daily";
-          CacheDirectoryMode = "0700";
+        restic-forget-pre-reinstall-backstop.timerConfig = {
+          FixedRandomDelay = true;
+          RandomizedDelaySec = "3h";
         };
-        environment = resticEnv;
-        script = "${lib.getExe pkgs.restic} prune";
-        startAt = "04:00"; # later than every host's own daily/forget schedule
       };
     };
   };
