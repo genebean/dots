@@ -79,6 +79,21 @@ true`), so this can be run from any machine that can reach the target over
 SSH - not just `mightymac`. Hostnames are resolved via Tailscale MagicDNS, so
 no domain needs to be configured anywhere in this repo.
 
+**Cache first for the low-power hosts.** deploy-rs does remote builds for
+`pigate`, `kiosk-gene-desk` and `kiosk-entryway` like every other node
+(`remoteBuild = true`): the build runs on the host itself, which downloads
+whatever Attic and the public caches have and builds the rest. On these
+hosts that rest should be nothing, so always run `cache-host` before
+deploying to them, `--dry-activate` included. That puts the whole closure
+in Attic first, and the host only downloads. The two Raspberry Pi 4s run
+from SD cards with no build host to fall back on; `kiosk-entryway` is a
+Celeron 887 on slow WiFi.
+
+Even fully cached, the host still builds a few tiny derivations itself
+(systemd unit files, `/etc` entries and the like) - Nix never downloads
+those, so seeing them build is expected. See
+[Pre-seeding the Attic cache](#pre-seeding-the-attic-cache-cache-host).
+
 deploy-rs's automatic rollback (magic-rollback) is the main reason to use it
 over a manual `nixos-rebuild switch --target-host`: if the new generation
 breaks SSH connectivity, it rolls back on its own - important for
@@ -97,18 +112,31 @@ their existing `darwin-rebuild`/`home-manager switch` workflows.
 
 ### Pre-seeding the Attic cache (`cache-host`)
 
-Hosts that must never compile anything themselves (pigate, a Raspberry Pi on
-an SD card) pull everything from the self-hosted Attic cache. CI usually
-pushes the system closure first, but it only runs on pull requests and a
-weekly sweep, and it never builds the deploy-rs profile (system closure plus the small
-`activate-rs` wrapper) - so a
-missing path silently gets built on the target. `cache-host` closes that gap
-from the workstation, before deploying:
+Hosts that should not build packages themselves - the Raspberry Pis
+(`pigate` and `kiosk-gene-desk`, both on SD cards) and `kiosk-entryway` (a
+Lenovo Q190) - pull their closures from the self-hosted Attic cache. CI usually pushes the system closure first, but it only runs on
+pull requests and a weekly sweep, and it never builds the deploy-rs profile
+(system closure plus the small `activate-rs` wrapper) - so
+a missing path silently gets built on the target. `cache-host` closes that
+gap from the workstation, before deploying:
 
 ```bash
 nix run .#cache-host -- <host> --check   # read-only: is it cached?
 nix run .#cache-host -- <host>           # build, push to Attic, verify, gc
 ```
+
+Every deploy to one of these hosts, then, is these steps in order, all from
+one checkout at one commit:
+
+```bash
+nix run .#cache-host -- pigate                  # wait for "Done: ... now in Attic"
+deploy .#pigate --skip-checks --dry-activate    # optional preview
+deploy .#pigate --skip-checks                   # or --boot, then reboot
+```
+
+Re-run `cache-host` after any change to the checkout, even an uncommitted
+one: a different tree is a different store path, and the deploy then builds
+whatever Attic does not have on the host itself.
 
 For a host of a different architecture than the machine you run it on, it
 builds in the remote builder's store (default `gene@hetznix02`) over SSH as
@@ -531,6 +559,9 @@ This is the verified, current procedure - confirmed end-to-end while onboarding
     deploy .#<hostname> --dry-activate --skip-checks
     deploy .#<hostname> --skip-checks
     ```
+    For `pigate`, `kiosk-gene-desk` or `kiosk-entryway`, run
+    `nix run .#cache-host -- <hostname>` first, every time - see
+    [Pre-seeding the Attic cache](#pre-seeding-the-attic-cache-cache-host).
 
 ##### Notes
 
