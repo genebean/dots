@@ -1,55 +1,21 @@
+# CrowdSec (dry-run only) plus its firewall bouncer.
+#
+# nixos-26.11 ships the rewritten crowdsec module in-tree (NixOS/nixpkgs
+# pull request 535319), so no import from nixpkgs-unstable is needed. The
+# older release-26.05 module had three real bugs (api.server.enable
+# defaulted to false, the bouncer's registerBouncer script assumed
+# /etc/crowdsec/config.yaml existed, and the acquisitions option moved) and
+# this file used to work around them by importing the unstable module files.
 {
   config,
-  inputs,
   lib,
-  pkgs,
   ...
 }:
 let
-  # This pinned nixpkgs channel's crowdsec module has three confirmed real
-  # bugs (api.server.enable defaults to false while the agent still tries
-  # to act as an API client against it; crowdsec-firewall-bouncer's
-  # registerBouncer script calls bare cscli assuming /etc/crowdsec/config.yaml
-  # exists, which this module never creates; acquisitions option moved).
-  # All three are fixed by NixOS/nixpkgs pull request 535319 (a refactor
-  # sprint merged into nixpkgs-unstable 2026-10-21, not yet backported to
-  # release-26.05 and unlikely to be - nixpkgs doesn't typically backport
-  # refactors). Importing the fixed module files directly from
-  # nixpkgs-unstable, same pattern already used for forgejo-runner.nix in
-  # nixnuc/forgejo.nix. The package is pulled from the same unstable tree
-  # (not this channel's crowdsec) to keep the module and binary matched -
-  # same reasoning forgejo-runner.nix already applies to its own package.
-  unstablePkgs = import inputs.nixpkgs-unstable {
-    inherit (pkgs.stdenv.hostPlatform) system;
-  };
   hasNginx = config.services.nginx.enable;
   hasAuditd = config.security.auditd.enable;
 in
 {
-  # Both built-in copies declare the same option paths as the unstable
-  # modules imported below (confirmed live: evaluating without this threw
-  # "option ... is already declared" for crowdsec-firewall-bouncer.nix,
-  # since its path is identical between channels - only the agent module
-  # moved, from crowdsec.nix to crowdsec/default.nix).
-  disabledModules = [
-    "services/security/crowdsec-firewall-bouncer.nix"
-    "services/security/crowdsec.nix"
-  ];
-
-  imports = [
-    "${inputs.nixpkgs-unstable}/nixos/modules/services/security/crowdsec/default.nix"
-    "${inputs.nixpkgs-unstable}/nixos/modules/services/security/crowdsec-firewall-bouncer.nix"
-  ];
-
-  # Confirmed live: without this, building the HTML manual fails outright -
-  # the unstable crowdsec module's option docs reference a release-notes
-  # anchor ("sec-crowdsec-reset") that doesn't exist in this (older,
-  # release-26.05) system's own manual/redirects data. A known trade-off of
-  # importing a module from a different channel - these are headless
-  # servers, nobody runs `nixos-help` on them, so losing the local manual
-  # build is an acceptable cost for the fix.
-  documentation.nixos.enable = false;
-
   ##########################################################################
   #                                                                        #
   #  CrowdSec, DRY-RUN ONLY - do not flip this to enforcing without       #
@@ -88,7 +54,6 @@ in
 
   services.crowdsec = {
     enable = true;
-    package = unstablePkgs.crowdsec;
 
     hub.collections = [
       "crowdsecurity/linux"
@@ -149,7 +114,6 @@ in
 
   services.crowdsec-firewall-bouncer = {
     enable = true;
-    package = unstablePkgs.crowdsec-firewall-bouncer;
     # Safe to auto-register now: /etc/crowdsec/config.yaml genuinely exists
     # (the new module symlinks it unconditionally via tmpfiles), unlike the
     # pinned module this used to crash against.
@@ -191,9 +155,31 @@ in
   # restarts automatically whenever this list actually changes - for
   # nginx or audit-log alike - closing that gap generally instead of
   # needing a manual restart rediscovered by hand on every host.
-  systemd.services.crowdsec.restartTriggers = [
-    (builtins.toJSON config.users.users.crowdsec.extraGroups)
-  ];
+  systemd.services = {
+    crowdsec.restartTriggers = [
+      (builtins.toJSON config.users.users.crowdsec.extraGroups)
+    ];
+
+    # crowdsec-setup's first step is `cscli hub update`, which needs DNS and
+    # the internet. Upstream runs it once after network-online.target with
+    # no retry, but "online" is not "upstream DNS answers": on pigate's
+    # first 26.11 boot the gateway's resolver (192.168.23.1) ignored
+    # queries for ~20 s after the link came up, the lookup failed and the
+    # unit stayed failed until rerun by hand. hetznix01 hit the same
+    # failure from a different cause (its own resolver starting late; see
+    # its nss-lookup.target ordering). Retrying covers both. 20 s apart and
+    # at most 5 starts in 5 minutes: about a minute and a half of retries,
+    # then it gives up and stays failed, so a real hub outage still shows
+    # up as a failed unit instead of retrying forever.
+    crowdsec-setup = {
+      serviceConfig = {
+        Restart = "on-failure";
+        RestartSec = "20s";
+      };
+      startLimitBurst = 5;
+      startLimitIntervalSec = 300;
+    };
+  };
 
   users.users.crowdsec.extraGroups =
     lib.optionals hasNginx [ "nginx" ]

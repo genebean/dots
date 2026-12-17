@@ -93,11 +93,14 @@ in
 
       oh-my-zsh = {
         enable = true;
+        # No "github" plugin: it is deprecated (it targets the legacy hub
+        # CLI, which is no longer installed), and gh's zsh completion
+        # already comes from programs.gh's package via fpath, so its "gh"
+        # replacement would be redundant.
         plugins = [
           "bundler"
           "gem"
           "git"
-          "github"
           "history"
           "kubectl"
           "pip"
@@ -127,7 +130,6 @@ in
           '';
           gitextract = "git log --pretty=email --patch-with-stat --reverse --full-index --binary --";
           gpge = "gpg2 --encrypt --sign --armor -r ";
-          hubpr = "hub pull-request --push --browse";
           nvdots = "NVIM_APPNAME=nvim-dots nvim";
           nve = "nvdots ~/repos/dots/modules/home-manager/files/nvim/lua";
           pssh = "ssh -o 'UserKnownHostsFile /dev/null' -o 'StrictHostKeyChecking no' -o PubkeyAcceptedKeyTypes=+ssh-rsa -o HostKeyAlgorithms=+ssh-rsa -o KexAlgorithms=+diffie-hellman-group1-sha1 -i ~/.ssh/id_rsa-acceptance";

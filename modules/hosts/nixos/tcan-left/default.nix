@@ -34,18 +34,20 @@
     # a future kernel update could leave this host unable to mount its own
     # bcachefs root on reboot.
     #
-    # kernelPackages is pinned to linuxPackages_latest (7.3) rather than the
-    # default (6.18) kernel: 6.18's latest point release collides with new
-    # VFS inode-state accessor functions landing in linux/fs.h, which breaks
-    # the bcachefs-tools DKMS module (NixOS/nixpkgs issue 591440, filed
-    # upstream, unresolved as of this commit). 6.16/6.17/6.19 are EOL'd out
-    # of the nixpkgs tree entirely, so 7.3 - confirmed building the module
-    # cleanly with the main nixpkgs' current bcachefs-tools - is the only
-    # other kernel line available. Superseded an earlier commit that pinned
-    # a whole separate, frozen nixpkgs revision for this instead; prefer
-    # this one going forward since it stays on the main nixpkgs input.
-    kernelPackages = pkgs.linuxPackages_latest;
+    # kernelPackages deliberately tracks linuxPackages_latest (mainline)
+    # rather than the channel's default LTS kernel - a standing policy for
+    # bcachefs hosts, same as star1, not a temporary pin. bcachefs-tools'
+    # out-of-tree module is developed against current mainline, and the
+    # LTS line is where it breaks: 6.18's point releases picked up VFS
+    # inode-state accessor changes in linux/fs.h that broke the DKMS module
+    # (NixOS/nixpkgs issue 591440, since closed). Mainline also gets
+    # bcachefs-relevant fixes first. The trade-off is that major kernel
+    # versions arrive with channel bumps, so check the module still builds
+    # (CI does) whenever linuxPackages_latest moves. Stays on the main
+    # nixpkgs input - this superseded an earlier commit that pinned a whole
+    # separate, frozen nixpkgs revision for the kernel instead.
     extraModulePackages = [ config.boot.kernelPackages.bcachefs ];
+    kernelPackages = pkgs.linuxPackages_latest;
     supportedFilesystems = [ "bcachefs" ];
   };
 

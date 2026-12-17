@@ -123,6 +123,10 @@ in
             enable = true;
 
             declarativePlugins = with pkgs.grafanaPlugins; [
+              # nixos-26.11 split Grafana's built-in datasources out into
+              # plugins for users of declarativePlugins; the Tempo datasource
+              # provisioned below needs this one.
+              tempo
               victoriametrics-logs-datasource
               victoriametrics-metrics-datasource
             ];

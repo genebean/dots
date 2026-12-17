@@ -30,18 +30,22 @@
     # a future kernel update could leave this host unable to mount its own
     # bcachefs root on reboot.
     #
-    # kernelPackages (below) is pinned to linuxPackages_latest (7.3) rather
-    # than the default (6.18) kernel, same as tcan-left: 6.18's latest
-    # point release collides with new VFS inode-state accessor functions
-    # landing in linux/fs.h, which breaks the bcachefs-tools DKMS module
-    # (NixOS/nixpkgs issue 591440, filed upstream, unresolved as of this
-    # commit). 6.16/6.17/6.19 are EOL'd out of the nixpkgs tree entirely, so
-    # 7.3 is the only other kernel line available. This also removes the
-    # earlier zfs/bcachefs conflict this host had (zfs and the bcachefs DKMS
-    # module want different kernel lines, and only one filesystem driver is
-    # needed now that storage/disk-config.nix moved the "storage" pool off
-    # zfs and onto a second bcachefs filesystem) - supportedFilesystems no
-    # longer needs "zfs" at all.
+    # kernelPackages (below) deliberately tracks linuxPackages_latest
+    # (mainline) rather than the channel's default LTS kernel - a standing
+    # policy for bcachefs hosts, same as tcan-left, not a temporary pin.
+    # bcachefs-tools' out-of-tree module is developed against current
+    # mainline, and the LTS line is where it breaks: 6.18's point releases
+    # picked up VFS inode-state accessor changes in linux/fs.h that broke
+    # the DKMS module (NixOS/nixpkgs issue 591440, since closed). Mainline
+    # also gets bcachefs-relevant fixes first. The trade-off is that major
+    # kernel versions arrive with channel bumps, so check the module still
+    # builds (CI does) whenever linuxPackages_latest moves.
+    #
+    # This also removes the earlier zfs/bcachefs conflict this host had
+    # (zfs and the bcachefs DKMS module want different kernel lines, and
+    # only one filesystem driver is needed now that storage/disk-config.nix
+    # moved the "storage" pool off zfs and onto a second bcachefs
+    # filesystem) - supportedFilesystems no longer needs "zfs" at all.
     extraModulePackages = [ config.boot.kernelPackages.bcachefs ];
     kernelPackages = pkgs.linuxPackages_latest;
     # Real UEFI hardware (confirmed via /sys/firmware/efi on the live

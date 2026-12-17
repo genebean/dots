@@ -34,7 +34,10 @@ let
   # to - that mismatch caused "table has unknown fields" reading real
   # migrated data, Dolt's forward-schema-drift error). bd is itself
   # installed from nixpkgs-unstable on this machine, so pull dolt from the
-  # same channel, same pattern as forgejo.nix's unstable forgejo-runner.
+  # same channel. Never move this back to the stable channel's dolt while
+  # it is older than unstable's (26.11 ships 2.5.0, unstable 2.7.x): the
+  # data on disk has been written by unstable's dolt, and an older dolt
+  # reading it is the same forward-schema-drift failure described above.
   unstablePkgs = import inputs.nixpkgs-unstable { inherit (pkgs.stdenv.hostPlatform) system; };
   doltPkg = unstablePkgs.dolt;
 

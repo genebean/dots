@@ -1,11 +1,10 @@
 # Forgejo server plus its Actions runner, kept together since the runner's
 # config directly depends on the server's version and ROOT_URL.
 #
-# Default server package is forgejo-lts (15.x). Regular (non-LTS) forgejo is
-# 16.0.5 on both this pinned nixpkgs and nixpkgs-unstable right now - that
-# version match on both channels is what lets the Actions runner below
-# (sourced from nixpkgs-unstable, since the services.forgejo-runner module
-# doesn't exist on this channel yet) actually pair with this server version.
+# Server package is pkgs.forgejo (regular, non-LTS) from the pinned channel.
+# The Actions runner below uses the in-tree services.forgejo-runner module
+# and package from the same channel - no nixpkgs-unstable pin is needed on
+# nixos-26.11, which ships both.
 #
 # forgejo-runner is Forgejo's own fork of the Gitea Actions runner - not
 # upstream Gitea's act_runner. Confirmed the hard way: the two have genuinely
@@ -15,15 +14,9 @@
 # services.gitea-actions-runner (wraps act_runner) was the wrong module for
 # this server regardless of how similar the option shapes looked.
 #
-# services.forgejo-runner doesn't exist on this pinned nixpkgs channel yet
-# (confirmed via nix eval - the option genuinely isn't there) - only on
-# nixpkgs-unstable. Importing the module file directly from there, same
-# approach as newspaper's genebean.programs.mcp-nixos: pull in just this one
-# thing from unstable rather than bumping the whole channel. The module's own
-# relative imports (e.g. ../../misc/assertions.nix) resolve correctly against
-# nixpkgs-unstable's own tree regardless of how this file itself gets
-# imported - Nix path literals are lexically scoped to where they're written,
-# not to the importer.
+# services.forgejo-runner is in-tree on nixos-26.11 (forgejo-runner 13.3.0).
+# Earlier channels lacked it, which is why this file used to import the module
+# and package from nixpkgs-unstable.
 #
 # Docker-execution mode (labels referencing "docker://"), not "host" mode -
 # jobs run in a fresh container per run, torn down after, isolated from every
@@ -48,15 +41,10 @@
 # the same container, so that's enough for the rest of the job too.
 {
   config,
-  inputs,
   pkgs,
   ...
 }:
 {
-  imports = [
-    "${inputs.nixpkgs-unstable}/nixos/modules/services/continuous-integration/forgejo-runner.nix"
-  ];
-
   services = {
     forgejo = {
       enable = true;
@@ -104,9 +92,6 @@
     };
 
     forgejo-runner = {
-      package =
-        (import inputs.nixpkgs-unstable { inherit (pkgs.stdenv.hostPlatform) system; }).forgejo-runner;
-
       instances.nixnuc01 = {
         enable = true;
         settings = {
