@@ -57,6 +57,17 @@ in
       "autovt@tty1".enable = false;
 
       cage-tty1 = {
+        # Wait for the network before starting the browser: otherwise
+        # chromium can come up first, land on its "no connection" page and
+        # stay there. Wants= alone (below) pulls the units in without
+        # ordering anything. No After= on wpa_supplicant itself: it is a
+        # simple service, so that would only wait for its process to
+        # launch, while network-online.target (wait-online runs with
+        # --any) waits for WiFi to actually connect. If the network never
+        # comes up, network-online.target still completes when
+        # systemd-networkd-wait-online times out (120s), so the kiosk
+        # starts regardless.
+        after = [ "network-online.target" ];
         # Upstream's cage module sets restartIfChanged = false, presumably
         # to avoid yanking an interactive desktop session out from under
         # someone mid `nixos-rebuild switch`. That caution doesn't apply to
