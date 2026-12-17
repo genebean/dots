@@ -48,10 +48,10 @@
     casks = [
       "amethyst"
       "appcleaner"
-      "balenaetcher"
       "bartender"
       "displaylink"
       "dnclient"
+      "etcher"
       "font-hack-nerd-font"
       "font-inconsolata-g-for-powerline"
       "font-source-code-pro-for-powerline"
