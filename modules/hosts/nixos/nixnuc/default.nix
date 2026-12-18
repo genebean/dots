@@ -18,7 +18,10 @@ in
     ./containers/bead-me-up-scotty.nix
     ./containers/buzz.nix
     ./containers/gitdeck.nix
+    ./containers/immich-kiosk.nix
+    ./containers/immich.nix
     ./containers/mountain-mesh-bot-discord.nix
+    ./containers/nspawn-network.nix
     ./containers/photon.nix
     ./containers/psitransfer.nix
     ./containers/rustfs.nix
@@ -205,42 +208,13 @@ in
 
     hostId = "c5826b45"; # head -c4 /dev/urandom | od -A none -t x4
 
+    # VLAN 2332, the "services" zone pigate reaches this host's backend
+    # apps on (192.168.23.130), is set up with the containers' bridge in
+    # containers/nspawn-network.nix.
+    interfaces.eno1.useDHCP = true;
     useDHCP = false;
     networkmanager.enable = false;
     useNetworkd = true;
-    # "services" zone for pigate (the DMZ reverse-proxy host) to reach this
-    # host's backend apps - replaces an earlier, abandoned vlan23 attempt
-    # that used this same 192.168.23.x address space for something else.
-    vlans = {
-      vlan2332 = {
-        id = 2332;
-        interface = "eno1";
-      };
-    };
-    interfaces = {
-      eno1.useDHCP = true;
-      vlan2332.ipv4 = {
-        addresses = [
-          {
-            address = "192.168.23.130";
-            prefixLength = 25;
-          }
-        ];
-        # Explicit route for the wider 192.168.23.0/24 block via this
-        # VLAN's gateway, not just pigate's own /30 - without it, replies
-        # to pigate (or anything else later carved out of this same /24)
-        # would go out this host's main LAN default route instead, an
-        # asymmetric path the UniFi's stateful zone firewall would drop as
-        # an unrecognized return packet.
-        routes = [
-          {
-            address = "192.168.23.0";
-            prefixLength = 24;
-            via = "192.168.23.129";
-          }
-        ];
-      };
-    };
   };
 
   # Enable sound with pipewire.

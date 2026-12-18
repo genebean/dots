@@ -8,10 +8,10 @@
       # Legacy ZFS mount units (datasets must exist before mount happens)
       "var-lib-audiobookshelf.mount"
       "var-lib-postgresql.mount"
-      # NixOS services with orico state dirs
+      # NixOS services and nspawn containers with orico state dirs
+      "container@immich.service"
       "dolt-beads.service"
       "forgejo.service"
-      "immich-server.service"
       "jellyfin.service"
       "nextcloud-setup.service"
       "pinchflat.service"
@@ -46,6 +46,7 @@
           "orico/dolt-beads"
           "orico/forgejo"
           "orico/immich"
+          "orico/immich/postgresql"
           "orico/jellyfin"
           "orico/mountain-mesh-bot-discord"
           "orico/nextcloud"
