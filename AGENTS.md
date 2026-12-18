@@ -740,9 +740,12 @@ NixOS modules from `nixpkgs-unstable` anymore:
 developed against mainline and has broken on the LTS line before; keep them
 there across channel bumps and let CI confirm the module still builds.
 
-**Pending**: hermes-agent stays at v0.22.5 until its 1.0.x upgrade lands as
-its own change (1.0.x needs 26.11's `fetchPnpmDeps`). v0.22.5 is the source
-of the `stdenv.isLinux is deprecated` eval warning on tcan-left.
+**hermes-agent 1.0.x**: the Hermes fleet on tcan-left runs hermes-agent
+1.0.x, which builds against the nixos-unstable rev in its own `flake.lock`,
+not ours. Its patchelf patch fails on 26.11's patchelf 0.15.2
+(NousResearch/hermes-agent issue 154275). Restore the `nixpkgs` follows on
+that input once upstream fixes it; see the comment on the input in
+`flake.nix`.
 
 ### Still applies from 26.05 (when rebuilding from scratch)
 
