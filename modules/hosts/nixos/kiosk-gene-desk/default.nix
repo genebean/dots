@@ -31,28 +31,11 @@
     raspberrypi-eeprom
   ];
 
-  nix = {
-    distributedBuilds = true;
-    buildMachines = [
-      {
-        hostName = "hetznix02.technicalissues.us";
-        system = "aarch64-linux";
-        protocol = "ssh-ng";
-        maxJobs = 4;
-        speedFactor = 2;
-        supportedFeatures = [
-          "nixos-test"
-          "benchmark"
-          "big-parallel"
-        ];
-        sshUser = "gene";
-        sshKey = "/root/.ssh/id_ed25519";
-      }
-    ];
-    extraOptions = ''
-      builders-use-substitutes = true
-    '';
-  };
+  # No nix.buildMachines: this Pi should never build packages. Every deploy
+  # pulls its closure from Attic, which `nix run .#cache-host -- kiosk-gene-desk`
+  # fills first (building on hetznix02) - see README.md's "Pre-seeding the
+  # Attic cache". A buildMachines entry here would need a root SSH key on
+  # the Pi that nothing provisions, so it only ever failed.
 
   # This host's own vector agent (log-shipping.nix) ships over this
   # host's own network - the public hostname's hairpin NAT path back

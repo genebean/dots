@@ -91,6 +91,7 @@ it isn't. See Port Registry below for the concrete port-number case.
 | hetznix02 | NixOS | aarch64 | Hetzner VPS, build host for Raspberry Pi's |
 | kiosk-entryway | NixOS | x86_64 | Lenovo Q190, headless kiosk, WiFi only (`wlp3s0`) |
 | kiosk-gene-desk | NixOS | aarch64 | Raspberry Pi 4, headless kiosk, WiFi only (`wlan0`) |
+| pigate | NixOS | aarch64 | Raspberry Pi 4 on an SD card, DMZ gateway (nginx reverse proxy), no Tailscale (deploy node targets its static IP) |
 | mightymac | macOS | aarch64 | nix-darwin managed |
 | rainbow-planet | home-manager only | x86_64 | Ubuntu, old NixOS config currently commented out in flake |
 
@@ -133,6 +134,24 @@ deploy .#<hostname>                # build, copy, activate, confirm
 deploy .#<hostname> --dry-activate # preview without switching
 deploy .#<hostname> --skip-checks  # required when running from mightymac (see README)
 ```
+
+**Low-power hosts (`pigate`, `kiosk-gene-desk`, `kiosk-entryway`): always run
+`cache-host` before deploying, `--dry-activate` included.** deploy-rs does
+remote builds for them like every node (`remoteBuild = true`), so anything
+Attic lacks would actually be built on the host - the two Raspberry Pis run
+from SD cards with no build host, and kiosk-entryway is a Celeron 887 on slow
+WiFi. Caching first means the host only downloads. A handful of tiny
+derivations (unit files, `/etc` entries) are always built on the host - Nix
+never downloads those - so seeing those build is normal.
+
+`nix run .#cache-host -- <hostname>` builds the deploy closure (on hetznix02
+for the aarch64 Pis), pushes it to Attic and confirms Attic has it; only after
+it prints "Done" run `deploy`. Run both from the same checkout at the same
+commit - the store path covers every tracked file, so any change in between
+(even uncommitted) means re-running `cache-host`. `--check` is the read-only
+"is it cached?" form. If a deploy to one of these hosts is found building
+real packages on the target, stop it and run `cache-host` first. See
+README.md's "Pre-seeding the Attic cache" section.
 
 `deploy` is nixpkgs' (cached) deploy-rs, installed on mightymac and the
 home-manager-only hosts. Elsewhere use `nix run .#deploy-rs -- .#<hostname>`,
