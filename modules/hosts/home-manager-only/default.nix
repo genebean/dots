@@ -59,8 +59,8 @@ in
   # modules/genebean/system-manager/nix-caches.nix). Home-manager's own
   # nix.settings here, since this host has no system-level sops at all.
   # nix.package is only for generating nix.conf's content below - actual
-  # Nix on this host is Determinate Nix, managed outside home-manager
-  # entirely.
+  # Nix on this host is upstream Nix from the official installer, managed
+  # outside home-manager (see README.md, "Nix on home-manager-only hosts").
   nix = {
     package = pkgs.nix;
     settings.netrc-file = config.sops.secrets."attic-netrc".path;

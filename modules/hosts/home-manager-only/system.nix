@@ -1,19 +1,10 @@
 { username, ... }:
 {
   environment.etc = {
-    "nix/nix.custom.conf".text = ''
-      trusted-users = root ${username}
-      accept-flake-config = true
-
-      # Add an include line here for each genebean system-manager module that
-      # writes a file under /etc/nix/nix.conf.d/ so Determinate Nix picks it up.
-      include /etc/nix/nix.conf.d/genebean-caches.conf
-    '';
-
     # system-manager has no security.sudo-style option of its own (confirmed
     # against its module tree - nix/modules/ only has auto-upgrade, environment,
     # etc, systemd, tmpfiles; no sudo/security module at all), so this goes
-    # through the same raw-file escape hatch as nix.custom.conf above. Needed
+    # through a raw environment.etc file. Needed
     # for `system-manager switch --sudo` to run non-interactively - without
     # it, every switch stops for a password prompt. Scoped to the one command
     # it actually runs (confirmed by reading system-manager's own source,
@@ -32,6 +23,34 @@
       text = ''
         ${username} ALL=(root) NOPASSWD: /nix/store/*/bin/system-manager-engine *
       '';
+    };
+  };
+
+  # These hosts run upstream Nix from the official Nix installer
+  # (NixOS/nix-installer; see README.md, "Nix on home-manager-only
+  # hosts"), whose /etc/nix/nix.conf this takes over: system-manager's nix
+  # module (NixOS' config/nix.nix underneath) renders the whole file from
+  # nix.settings,
+  # like on the NixOS hosts, and backs up the installer's copy, restoring it
+  # if system-manager is ever deactivated. It sets cache.nixos.org, its key,
+  # trusted-users = root and max-jobs = auto itself; the extra caches come
+  # from modules/genebean/system-manager/nix-caches.nix. The daemon is not
+  # managed here: the installer's nix-daemon unit runs the Nix in root's
+  # default profile. nix.package (nixpkgs' Nix, the default) is only what
+  # system-manager checks this file with and adds to its own system path.
+  nix = {
+    enable = true;
+    settings = {
+      accept-flake-config = true;
+      # The installer's build users (nixbld1..nixbld32, group nixbld).
+      # NixOS sets this in nix-daemon.nix, which system-manager does not
+      # import; without it Nix would build as root.
+      build-users-group = "nixbld";
+      # 500 MiB, same as the NixOS and darwin hosts - the 64 MiB default
+      # fills during large substitutions ("download buffer is full").
+      download-buffer-size = 524288000;
+      # root comes from the nix module itself.
+      trusted-users = [ username ];
     };
   };
 }

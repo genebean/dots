@@ -118,6 +118,55 @@ not sign its outputs yet. Afterwards it runs `nix store gc` to free the local
 copy (`--no-gc` skips that). Run it from the same checkout you deploy from:
 the closure's store path depends on every tracked file.
 
+## Nix on home-manager-only hosts
+
+The Ubuntu hosts run upstream Nix, installed with the official
+[Nix installer](https://github.com/NixOS/nix-installer) that the NixOS
+community and the Nix team maintain: the same Nix the NixOS hosts and
+`mightymac` get from nixpkgs. Once system-manager has switched, it owns
+`/etc/nix/nix.conf` (`modules/hosts/home-manager-only/system.nix` and
+`modules/genebean/system-manager/nix-caches.nix`), rendered from
+`nix.settings` like on NixOS. The installer still owns the daemon: its
+`nix-daemon` unit runs the Nix in root's default profile.
+
+**Installing.** `--extra-conf` makes you a trusted user from the start, so
+the first switch can use the flake's caches and compiles nothing.
+system-manager replaces that `nix.conf` on its first switch:
+
+```bash
+curl -sSfL https://channels.nixos.org/nix-latest/nix-installer | sh -s -- install --enable-flakes --extra-conf "trusted-users = root $USER"
+```
+
+Open a new shell, then switch system-manager and home-manager once by hand
+(after that, `nixup` does both):
+
+```bash
+nix run --accept-flake-config ~/repos/dots#system-manager -- switch --sudo --nix-option accept-flake-config true --flake ~/repos/dots#$(whoami)-$(uname -m)-linux
+nix run --accept-flake-config github:nix-community/home-manager/release-26.11 -- switch --flake ~/repos/dots#$(whoami)-$(uname -m)-linux
+```
+
+Then restart the daemon once so it reads system-manager's `nix.conf`. Later
+switches restart it themselves, through `nix-daemon-reload.path`, but that
+watcher only appears during the first switch, after `nix.conf` was written:
+
+```bash
+sudo systemctl restart nix-daemon
+```
+
+**Upgrading Nix**, per the installer's README:
+
+```bash
+sudo -i nix upgrade-nix
+```
+
+**Uninstalling.** Deactivate system-manager first, which puts the
+installer's `nix.conf` back, then use the installer's receipt:
+
+```bash
+sudo /nix/var/nix/profiles/system-manager-profiles/system-manager/bin/deactivate
+/nix/nix-installer uninstall
+```
+
 ## Formatting and CI
 
 This repo uses the following tools for code quality:
