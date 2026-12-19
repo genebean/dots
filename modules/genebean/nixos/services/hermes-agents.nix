@@ -792,6 +792,18 @@ let
                   interim_assistant_messages = false;
                   tool_progress = "off";
                 };
+                # hermes's built-in kanban board can't run tasks here: it
+                # always needs a `systemd-run --user` scope, and the
+                # hermes user has no user manager (linger = false below).
+                # Switch off its in-gateway dispatcher and notifier so a
+                # task created by hand (the kanban tool is disabled, but
+                # `hermes kanban create` works from the terminal) isn't
+                # silently claimed and failed. The fleet coordinates
+                # through Beads instead.
+                kanban = {
+                  dispatch_in_gateway = false;
+                  notify_in_gateway = false;
+                };
               } agentCfg.hermesSettings;
 
               workingDirectory = "${config.services.hermes-agent.stateDir}/workspace";
@@ -848,7 +860,27 @@ let
             # incidental one.
             users = {
               groups.hermes.gid = 999;
-              users.hermes.uid = 999;
+              users.hermes = {
+                # No lingering, so no systemd user manager and no user bus
+                # for hermes. Upstream defaults linger on so its cron
+                # scheduler can launch each job via `systemd-run --user
+                # --scope` (a gateway restart then can't kill a running
+                # job). The gateway couldn't use that anyway -
+                # ProtectHome = true above hides /run/user - so jobs
+                # already ran as plain child processes
+                # (dispatch=degraded in gateway.log), and upstream's
+                # preStart, which it only adds when linger is on, warned
+                # "no user bus ... after 10s" on every start. Exposing the
+                # bus instead would let the agent's own shell commands
+                # start transient user units outside hermes-agent.service's
+                # sandbox, and a lingering user manager would also start
+                # any unit the agent wrote into ~/.config/systemd/user at
+                # the next container boot. Neither is worth it for
+                # restart-safe cron. Kanban needs the scope too, so its
+                # dispatcher is switched off in settings above.
+                linger = false;
+                uid = 999;
+              };
             };
           };
 
