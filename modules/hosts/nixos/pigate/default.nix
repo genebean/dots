@@ -8,11 +8,22 @@
 let
   # nixnuc's services-VLAN IP - where every backend app this host proxies
   # to actually listens. Not nixnuc's general LAN IP: that's a deliberate
-  # segmentation choice (see modules/hosts/nixos/nixnuc/default.nix's
-  # vlan2332 interface) so DMZ-originated traffic never touches the
-  # trusted LAN directly, only this narrower UniFi-firewalled zone.
+  # segmentation choice (VLAN 2332, see
+  # modules/hosts/nixos/nixnuc/containers/nspawn-network.nix) so
+  # DMZ-originated traffic never touches the trusted LAN directly, only
+  # this narrower UniFi-firewalled zone.
   backend_ip = "192.168.23.130";
   home_domain = "home.technicalissues.us";
+  # nixnuc's NixOS containers, on the same services VLAN as backend_ip
+  # (through nixnuc's br-apps bridge), each with its own address and
+  # firewall. Copies of nixnuc/containers/nspawn-addresses.nix (hosts
+  # don't import each other's files).
+  #
+  # TODO(owner): placeholders from the 192.0.2.0/24 documentation range
+  # until the addresses are picked; the assertion below refuses to build
+  # pigate with them. Fill in the same addresses as nspawn-addresses.nix.
+  nixnuc_immich_ip = "192.0.2.10"; # TODO
+  nixnuc_immich_kiosk_ip = "192.0.2.11"; # TODO
   # star1's containers, on their own "observability" VLAN (2331,
   # 192.168.23.96/27) - a separate trust domain from nixnuc's backend_ip
   # above, not just a different host.
@@ -31,6 +42,14 @@ in
   ];
 
   system.stateVersion = "26.05";
+
+  assertions = [
+    {
+      assertion =
+        !(lib.hasPrefix "192.0.2." nixnuc_immich_ip || lib.hasPrefix "192.0.2." nixnuc_immich_kiosk_ip);
+      message = "pigate: nixnuc_immich_ip / nixnuc_immich_kiosk_ip are still TODO placeholders.";
+    }
+  ];
 
   boot = {
     loader.raspberry-pi = {
@@ -519,7 +538,8 @@ in
           enableACME = true;
           acmeRoot = null;
           forceSSL = true;
-          locations."/".proxyPass = "http://${backend_ip}:${toString config.genebean.ports.immich.port}";
+          locations."/".proxyPass =
+            "http://${nixnuc_immich_ip}:${toString config.genebean.ports.immich.port}";
           locations."/".proxyWebsockets = true;
           extraConfig = ''
             client_max_body_size 0;
@@ -542,7 +562,7 @@ in
           forceSSL = true;
           basicAuthFile = config.sops.secrets.immich_kiosk_basic_auth.path;
           locations."/".proxyPass =
-            "http://${backend_ip}:${toString config.genebean.ports.immich-kiosk.port}";
+            "http://${nixnuc_immich_kiosk_ip}:${toString config.genebean.ports.immich-kiosk.port}";
           locations."/".proxyWebsockets = true;
           extraConfig = ''
             client_max_body_size 0;

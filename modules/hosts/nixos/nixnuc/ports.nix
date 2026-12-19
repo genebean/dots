@@ -96,12 +96,6 @@
     forgejo = {
       openFirewall = true;
     };
-    immich = {
-      openFirewall = true;
-    };
-    immich-kiosk = {
-      openFirewall = true;
-    };
     jellyfin = {
       openFirewall = true;
     };
