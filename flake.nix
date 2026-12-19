@@ -82,10 +82,18 @@
       flake = false;
     };
 
-    hermes-agent = {
-      url = "github:NousResearch/hermes-agent/v0.22.5";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+    # Deliberately does NOT follow our nixpkgs: hermes-agent builds against
+    # the nixos-unstable rev pinned in its own flake.lock. Its
+    # nix/pm-packages.nix patches patchelf with a fix written for 0.19.2,
+    # and every current nixpkgs channel (26.11 and unstable alike) is back
+    # on patchelf 0.15.2, where 4 of the patch's 6 hunks fail and take
+    # node, pnpm, ffmpeg and hermes-agent down with them. Upstream tracks
+    # this as NousResearch/hermes-agent issue 154275; once a release
+    # builds against plain nixpkgs again, restore
+    # `inputs.nixpkgs.follows = "nixpkgs";` here. The services.hermes-agent
+    # module defaults to inputs.self.packages, so the package inside each
+    # agent container comes from this pin too.
+    hermes-agent.url = "github:NousResearch/hermes-agent/v1.0.6";
 
     hermes-social-digest-pipeline = {
       url = "github:genebean/HermesSocialDigestPipeline";
