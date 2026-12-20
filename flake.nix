@@ -383,11 +383,11 @@
       # sshUser/profiles.system wiring in lib/mkDeployNode.nix. Every node
       # builds itself (remoteBuild = true) so the deploy can be invoked
       # from any machine that can reach the target over SSH, not just
-      # mightymac. `hostname` is used directly as the SSH target, resolved
-      # via Tailscale MagicDNS - deliberately not a hardcoded FQDN (e.g.
-      # private-flake's own config.private-flake.tailnetDomain), since a
-      # baked-in default read at flake-eval time wouldn't reflect a
-      # per-host override of that setting anyway.
+      # mightymac. The SSH target defaults to the host's LAN address from
+      # modules/genebean/data/addresses.nix, or <host>.technicalissues.us
+      # for hosts not on the LAN (lib/mkDeployNode.nix explains why not
+      # Tailscale). `--hostname <target>` on the deploy command line still
+      # overrides it for a single run.
       deploy.nodes = {
         bigboy = localLib.mkDeployNode {
           hostname = "bigboy";
@@ -433,21 +433,14 @@
           fastConnection = true;
           remoteBuild = true;
         };
-        pigate =
-          (localLib.mkDeployNode {
-            hostname = "pigate"; # looked up against nixosConfigurations.pigate below
-            system = "aarch64-linux";
-            fastConnection = true;
-            remoteBuild = true;
-          })
-          // {
-            # mkDeployNode's hostname doc comment assumes Tailscale MagicDNS
-            # resolution - pigate deliberately has no Tailscale, so "pigate"
-            # itself isn't resolvable. Override just the SSH target to the
-            # static DMZ IP; the nixosConfigurations lookup above already
-            # happened correctly against the string "pigate".
-            hostname = "192.168.23.2";
-          };
+        # Targets its static DMZ address from addresses.nix, like any LAN
+        # host; pigate deliberately has no Tailscale.
+        pigate = localLib.mkDeployNode {
+          hostname = "pigate";
+          system = "aarch64-linux";
+          fastConnection = true;
+          remoteBuild = true;
+        };
         star1 = localLib.mkDeployNode {
           hostname = "star1";
           system = "x86_64-linux";

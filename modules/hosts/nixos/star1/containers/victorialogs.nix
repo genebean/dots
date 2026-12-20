@@ -43,7 +43,12 @@
 # secrets stay in sync (see modules/shared/secrets.yaml's logshipper_env,
 # logshipper_nginx_basic_auth, and logshipper_victorialogs_pw - the same
 # password in three forms for three different consumers).
-{ config, lib, ... }:
+{
+  addresses,
+  config,
+  lib,
+  ...
+}:
 let
   # Captured by closure, not referenced inside the container's own module
   # evaluation below - containers.<name>.config is a separate, mostly-bare
@@ -94,8 +99,8 @@ in
         firewall.allowedTCPPorts = [ port ];
         interfaces.eth0.ipv4.addresses = [
           {
-            address = "192.168.23.98";
-            prefixLength = 27;
+            address = addresses.byName.star1-victorialogs;
+            inherit (addresses.subnets.observe) prefixLength;
           }
         ];
       };
@@ -134,6 +139,9 @@ in
 
     hostBridge = "br-observe";
     privateNetwork = true;
+    # common.nix runs inside the container's own module tree, which
+    # doesn't see the host's module args; this hands it `addresses`.
+    specialArgs = { inherit addresses; };
   };
 
   # Decrypted on the host (this container has no sops-nix of its own) and

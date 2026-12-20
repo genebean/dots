@@ -5,7 +5,10 @@
 # the flake only exports one NixOS module, and "compile-context" as a
 # package is just an alias for the same umbrella binary), so it's
 # hand-written below.
+# `addresses` reaches this container module through hermes-agents.nix's
+# container specialArgs.
 {
+  addresses,
   config,
   inputs,
   pkgs,
@@ -25,7 +28,7 @@ in
   # the only copy now (not duplicated on the bare host, since only this
   # container actually talks to the MCP).
   networking.hosts = {
-    "192.168.20.190" = [ "social-reader-mcp.home.technicalissues.us" ];
+    "${addresses.byName.nixnuc}" = [ "social-reader-mcp.home.technicalissues.us" ];
   };
 
   services.hermes-social-digest-collect = {

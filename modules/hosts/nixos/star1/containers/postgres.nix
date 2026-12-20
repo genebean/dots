@@ -13,6 +13,7 @@
 # allowedClientIps below and their own app container's authentication
 # line.
 {
+  addresses,
   config,
   lib,
   pkgs,
@@ -25,7 +26,7 @@ let
   # line below, and a bindMount into that container for its own password
   # secret) when MLflow/LiteLLM are actually built.
   allowedClientIps = [
-    "192.168.23.101" # star1-grafana
+    addresses.byName.star1-grafana
   ];
   pgPort = 5432;
   # Postgres role name -> the sops secret (YAML key) holding its
@@ -96,8 +97,8 @@ in
 
           interfaces.eth0.ipv4.addresses = [
             {
-              address = "192.168.23.102"; # next address after grafana's .101
-              prefixLength = 27;
+              address = addresses.byName.star1-postgres;
+              inherit (addresses.subnets.observe) prefixLength;
             }
           ];
         };
@@ -110,7 +111,7 @@ in
           # that app's own container IP specifically, not the whole
           # subnet. Add MLflow/LiteLLM's lines here once they exist.
           authentication = ''
-            host grafana grafana 192.168.23.101/32 scram-sha-256
+            host grafana grafana ${addresses.byName.star1-grafana}/32 scram-sha-256
           '';
 
           enableTCPIP = true;
@@ -173,6 +174,9 @@ in
 
     hostBridge = "br-observe";
     privateNetwork = true;
+    # common.nix runs inside the container's own module tree, which
+    # doesn't see the host's module args; this hands it `addresses`.
+    specialArgs = { inherit addresses; };
   };
 
   # Each role's password is decrypted here under its own distinct name

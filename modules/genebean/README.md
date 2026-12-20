@@ -62,9 +62,63 @@ and system-manager `environment.etc`). Defining the data once and importing it
 avoids drift between layers.
 
 Candidates for `data/`:
+- LAN IP allocations (`addresses.nix`) — already here, see below
 - Fleet-wide Nix binary caches (`nix-caches.nix`) — already here
 - Buzz (Nostr relay) channel name → UUID lookup (`buzz-channels.nix`) — already here
 - Port/service registry (`ports.nix`) — currently in `nixos/`, candidate for future move
+
+`buzz-channels.nix` and `addresses.nix` reach modules as module args rather
+than imports: every `lib/mk*.nix` builder passes them in, so a consumer
+writes `{ buzzChannels, ... }:` / `{ addresses, ... }:` instead of a relative
+path several directories up.
+
+#### `addresses.nix` — the LAN allocation map
+
+Every fixed LAN address in the homelab (static or DHCP reservation),
+including devices Nix doesn't manage (Home Assistant, ...). `subnets` holds
+each UniFi network (CIDR, VLAN, gateway, DHCP pool or null); `hosts` is one
+attrset keyed by IP, and each address's network is worked out from the CIDRs.
+Keep `hosts` in IP order, grouped by network: Nix doesn't care, but people
+read the file top to bottom to see what's taken. The other key-order
+exceptions: `subnets` in network order, `name` first in each host entry,
+`start` before `end` in each DHCP pool; everything else is alphabetical. To see the whole map
+sorted, gateways included:
+
+```bash
+nix eval --raw --file modules/genebean/data/addresses.nix table
+```
+
+```nix
+{ addresses, ... }:
+{
+  networking.extraHosts = "${addresses.byName.pigate} monitoring.example";
+  networking.defaultGateway.address = addresses.subnets.observe.gateway;
+}
+```
+
+- `addresses.byName.<name>`: name → IP across all networks. Names are
+  unique fleet-wide: a host's own LAN address is the bare hostname, and
+  anything else on that host (an extra interface, an nspawn container) is
+  `<hostname>-<what>` (`nixnuc-services`, `star1-grafana`, `nixnuc-immich`).
+- `addresses.subnets.<id>`: `cidr`, `vlan`, `gateway`, `dhcp`, plus derived
+  `dns` (the gateway: the UDM SE is every network's DNS server), `network`,
+  `prefixLength`, `size` and `hosts` (that network's entries in IP order).
+- A second entry for the same IP is a Nix error by itself. Importing the
+  file also fails on a malformed IP (leading-zero octets included), a
+  duplicate name, overlapping networks, an address that isn't inside exactly
+  one network, a gateway outside its own network, a DHCP pool outside its
+  network, or an unreserved address inside a pool, so a bad edit fails CI
+  rather than a deploy.
+- A static address goes outside its network's DHCP pool; an entry inside a
+  pool must be a UniFi reservation marked `dhcpReservation = true;`, or
+  evaluation fails.
+- Only fixed addresses go in: static or a DHCP reservation. deploy-rs
+  targets a host by its entry here (`lib/mkDeployNode.nix`).
+- Modules evaluated in their own module tree (nspawn container configs) don't
+  inherit module args: pass it through the container's
+  `specialArgs = { inherit addresses; };` (see star1's containers).
+- Never hardcode a `192.168.x.y` literal in a module; add an entry here
+  and reference it.
 
 ---
 

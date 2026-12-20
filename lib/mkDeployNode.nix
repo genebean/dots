@@ -1,5 +1,7 @@
 { inputs, ... }:
 let
+  addresses = import ../modules/genebean/data/addresses.nix;
+
   # deploy-rs's lib.activate.* helpers, but wired to nixpkgs' own deploy-rs
   # package instead of the one deploy-rs's flake builds from source.
   #
@@ -43,15 +45,35 @@ in
 {
   mkDeployNode =
     {
-      hostname, # matches nixosConfigurations.<hostname> (or darwinConfigurations.<hostname> when darwin = true); also used as-is for SSH, resolved via Tailscale MagicDNS
+      hostname, # matches nixosConfigurations.<hostname> (or darwinConfigurations.<hostname> when darwin = true)
       system,
       fastConnection,
       remoteBuild,
       darwin ? false,
+      # Where deploy-rs SSHes to. Leave it null for the default:
+      # - a host with an entry in modules/genebean/data/addresses.nix
+      #   (every LAN host with a fixed address) -> that IP
+      # - anything else (the Hetzner VPSes) -> <hostname>.technicalissues.us
+      # Deliberately not Tailscale MagicDNS: a deploy that restarts
+      # tailscaled cuts its own SSH session when it runs over Tailscale,
+      # and a host that needs Tailscale re-auth stalls the deploy. Set this
+      # only for a host neither default fits. For a LAN machine on a plain
+      # DHCP lease that's <hostname>.home.technicalissues.us, the name the
+      # UDM registers for it (a bare <hostname> resolves through
+      # Tailscale) - but prefer giving it a reservation in addresses.nix.
+      sshHost ? null,
       sshUser ? "gene", # mkDarwinHost defaults to "gene" too, but mightymac overrides username to "gene.liverman" - pass that through explicitly for that node
     }:
     {
-      inherit hostname sshUser;
+      # deploy-rs calls the SSH target `hostname`; it's only the target
+      # here, the configuration lookup below uses this function's own
+      # `hostname` argument.
+      hostname =
+        if sshHost != null then
+          sshHost
+        else
+          addresses.byName.${hostname} or "${hostname}.technicalissues.us";
+      inherit sshUser;
       inherit fastConnection remoteBuild;
       profiles.system = {
         user = "root";

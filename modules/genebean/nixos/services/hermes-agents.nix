@@ -38,6 +38,7 @@
 # options above (mcpServers, extraContainerModules, etc.), not a new file
 # under tcan-left/hermes/<agent>/default.nix.
 {
+  addresses,
   config,
   lib,
   pkgs,
@@ -701,7 +702,7 @@ let
             # loopback, same reasoning as bead-me-up-scotty.nix's own
             # --add-host fix.
             networking.extraHosts = lib.optionalString agentCfg.beadsAccess ''
-              192.168.20.190 dolt-beads.home.technicalissues.us
+              ${addresses.byName.nixnuc} dolt-beads.home.technicalissues.us
             '';
 
             services.hermes-agent = {
@@ -886,7 +887,9 @@ let
 
         privateNetwork = false; # outbound-only; never binds a port
 
-        specialArgs = { inherit inputs; };
+        # addresses: so extraContainerModules can take `{ addresses, ... }:`
+        # like any other module (modules/genebean/data/addresses.nix).
+        specialArgs = { inherit addresses inputs; };
       };
 
       sops = {

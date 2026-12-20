@@ -1,4 +1,5 @@
 {
+  addresses,
   config,
   ...
 }:
@@ -14,7 +15,7 @@
     services = {
       chromium-kiosk = {
         enable = true;
-        dashboardUrl = "http://192.168.22.22:8123/kiosk-gene-desk/immich?kiosk";
+        dashboardUrl = "http://${addresses.byName.home-assistant}:8123/kiosk-gene-desk/immich?kiosk";
         rotate = "90";
         wirelessInterface = config.genebean.kiosk-hardware.wirelessInterface;
       };

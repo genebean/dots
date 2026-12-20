@@ -1,5 +1,6 @@
 { inputs, ... }:
 let
+  addresses = import ../modules/genebean/data/addresses.nix;
   inherit (import ./default.nix { inherit inputs; }) genebeanLib;
   buzzChannels = import ../modules/genebean/data/buzz-channels.nix;
 in
@@ -15,7 +16,12 @@ in
     inputs.nix-darwin.lib.darwinSystem {
       inherit system;
       specialArgs = {
-        inherit inputs hostname username;
+        inherit
+          addresses
+          inputs
+          hostname
+          username
+          ;
       }
       // additionalSpecialArgs;
       modules = [
@@ -34,7 +40,12 @@ in
         {
           home-manager = {
             extraSpecialArgs = {
-              inherit inputs username buzzChannels;
+              inherit
+                addresses
+                inputs
+                username
+                buzzChannels
+                ;
               genebeanLib = genebeanLib // {
                 isDarwin = true;
               };

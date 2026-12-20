@@ -1,6 +1,7 @@
 # tcan-left: one of two "trashcan" Mac Pros (the cylindrical 2013 design)
 # in the same rack mount - this is the left one.
 {
+  addresses,
   config,
   lib,
   pkgs,
@@ -64,7 +65,7 @@
     # through the UniFi doesn't work reliably for on-prem callers - same
     # reasoning as nixnuc/id.home.technicalissues.us.
     extraHosts = ''
-      192.168.23.2 monitoring.home.technicalissues.us
+      ${addresses.byName.pigate} monitoring.home.technicalissues.us
     '';
 
     firewall = {

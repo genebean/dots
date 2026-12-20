@@ -76,8 +76,25 @@ once more.
 
 Every node in `deploy.nodes` (`flake.nix`) builds itself (`remoteBuild =
 true`), so this can be run from any machine that can reach the target over
-SSH - not just `mightymac`. Hostnames are resolved via Tailscale MagicDNS, so
-no domain needs to be configured anywhere in this repo.
+SSH - not just `mightymac`. The SSH target (`lib/mkDeployNode.nix`) is:
+
+- the host's LAN address from `modules/genebean/data/addresses.nix`, for
+  every LAN host with a fixed address (static or DHCP reservation);
+- `<host>.technicalissues.us` for hosts off the LAN (the Hetzner VPSes);
+- an explicit `sshHost` in `flake.nix` otherwise (none today). A LAN
+  machine on a plain DHCP lease would use the name the UDM registers for
+  it, `<host>.home.technicalissues.us`, but a DHCP reservation listed in
+  `addresses.nix` is preferred.
+
+Never Tailscale MagicDNS: a deploy that restarts tailscaled kills its own
+SSH session when it runs over Tailscale, and a host waiting on Tailscale
+re-auth stalls the deploy. `deploy .#<host> --hostname <target>` still
+overrides the target for a single run.
+
+The LAN addresses assume you're deploying from the LAN. Off-site, they're
+reached through nixnuc's Tailscale subnet route (`192.168.20.0/22`), so
+deploying nixnuc itself from off-site still runs through its own tailscaled
+and can still cut its own session.
 
 **Cache first for the low-power hosts.** deploy-rs does remote builds for
 `pigate`, `kiosk-gene-desk` and `kiosk-entryway` like every other node
@@ -553,6 +570,9 @@ This is the verified, current procedure - confirmed end-to-end while onboarding
     ```
     And a matching `deploy.nodes.<hostname>` entry with `remoteBuild = true;`
     (see the existing entries for the exact shape), if you want remote deploys.
+    For a LAN host, give it a static address or a UniFi DHCP reservation and
+    add it to `modules/genebean/data/addresses.nix` in IP order; deploy-rs
+    targets that address.
 
 12. **Validate before touching the real hardware:**
     ```bash

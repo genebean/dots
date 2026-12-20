@@ -1,4 +1,7 @@
 { inputs, ... }:
+let
+  addresses = import ../modules/genebean/data/addresses.nix;
+in
 {
   mkSystemConfig =
     {
@@ -6,7 +9,13 @@
       username ? "gene",
     }:
     inputs.system-manager.lib.makeSystemConfig {
-      specialArgs = { inherit system username; };
+      specialArgs = {
+        inherit
+          addresses
+          system
+          username
+          ;
+      };
       modules = [
         { nixpkgs.hostPlatform = system; }
         inputs.self.systemManagerModules.genebean
