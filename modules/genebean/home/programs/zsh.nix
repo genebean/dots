@@ -52,6 +52,27 @@ in
             git fetch origin "$default_branch":"$default_branch" && git rebase "$default_branch"
           }
 
+          # gwc = git worktree clean: remove linked worktrees whose branch is
+          # already merged into HEAD (branches are left for gbc to delete).
+          # `git worktree remove` runs without --force, so a worktree with
+          # uncommitted/untracked files or a lock is left alone and git's own
+          # error message is shown.
+          gwc() {
+            local branch wt_path
+            # "+ " marks a branch checked out in another worktree. Protected
+            # names are skipped; the current worktree's branch is "* ".
+            for branch in $(git branch --merged \
+              | command grep -E "^\+" \
+              | command grep -vE "^\+\s*(main|master|develop|production|qa)\s*$" \
+              | command sed -E 's/^\+ +//'); do
+              # Find the worktree that has this branch checked out.
+              wt_path=$(git worktree list --porcelain \
+                | command awk -v ref="refs/heads/$branch" \
+                  '/^worktree /{p=substr($0,10)} $0=="branch "ref{print p}')
+              [ -n "$wt_path" ] && git worktree remove "$wt_path"
+            done
+          }
+
           gsops() {
             git -c diff.sopsdiffer.textconv="sops --config /dev/null --decrypt" "$@"
           }
@@ -125,8 +146,12 @@ in
             git -C "''${PWD%/.claude/worktrees/*}" worktree repair "$PWD"
           '';
           dots = "cd ~/repos/dots";
+          # Delete local branches already merged into HEAD. `git branch` marks the
+          # current branch with "*" and branches checked out in another worktree
+          # with "+"; both are skipped (a leading "+" would be split by xargs into
+          # a bogus branch named "+"). Run gwc first to free worktree branches.
           gbc = ''
-            git branch --merged | command grep -vE "^(\*|\s*(main|master|develop|production|qa)\s*$)" | command xargs -n 1 git branch -d
+            git branch --merged | command grep -vE "^(\*|\+|\s*(main|master|develop|production|qa)\s*$)" | command xargs -n 1 git branch -d
           '';
           gitextract = "git log --pretty=email --patch-with-stat --reverse --full-index --binary --";
           gpge = "gpg2 --encrypt --sign --armor -r ";
