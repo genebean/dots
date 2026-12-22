@@ -104,6 +104,14 @@ in
         enable = true;
         basicAuthPasswordFile = "/run/secrets/logshipper_victorialogs_pw";
         basicAuthUsername = "logshipper";
+        # The default is only 7 days, too short to look back over things
+        # like ISP outages. The data lives on /storage's bulk disks.
+        # The size cap keeps a log flood from filling /storage, which other
+        # services share. Past it, the oldest days are dropped first.
+        extraOptions = [
+          "-retention.maxDiskSpaceUsageBytes=500GiB"
+          "-retentionPeriod=2y"
+        ];
         listenAddress = ":${toString port}";
       };
 
