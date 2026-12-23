@@ -1,4 +1,5 @@
 {
+  addresses,
   config,
   lib,
   pkgs,
@@ -23,6 +24,16 @@ in
         noto-fonts-cjk-sans
       ];
     };
+
+    # The browser loads Immich Kiosk in the Home Assistant dashboard's
+    # iframe, and pigate lets the kiosks in without basic auth only from
+    # their own addresses. Through the UDM's DNS the name already resolves
+    # to pigate, but Tailscale's MagicDNS answers the same query with the
+    # public IP and whichever answers first wins; pinning it here keeps the
+    # request on the direct, un-NATed path.
+    networking.extraHosts = ''
+      ${addresses.byName.pigate} immich-kiosk.home.technicalissues.us
+    '';
 
     services.cage = {
       enable = true;

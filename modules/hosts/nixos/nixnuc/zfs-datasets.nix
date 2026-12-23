@@ -11,7 +11,6 @@
       # NixOS services with orico state dirs
       "dolt-beads.service"
       "forgejo.service"
-      "immich-server.service"
       "jellyfin.service"
       "nextcloud-setup.service"
       "pinchflat.service"
@@ -19,8 +18,10 @@
       # Explicit because DefaultDependencies is off (see unitConfig below)
       "shutdown.target"
     ]
-    # Dynamically include every OCI container's systemd service unit so new
-    # containers are automatically covered without editing this file.
+    # Dynamically include every nspawn and OCI container's systemd service
+    # unit so new containers are automatically covered without editing this
+    # file.
+    ++ map (name: "container@${name}.service") (builtins.attrNames config.containers)
     # c.serviceName comes from virtualisation.oci-containers.containers.<name>.serviceName
     # and resolves to e.g. "podman-photon" for a container named "photon".
     ++ map (c: "${c.serviceName}.service") (
@@ -46,6 +47,7 @@
           "orico/dolt-beads"
           "orico/forgejo"
           "orico/immich"
+          "orico/immich/postgresql"
           "orico/jellyfin"
           "orico/mountain-mesh-bot-discord"
           "orico/nextcloud"

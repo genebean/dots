@@ -1,4 +1,5 @@
 {
+  addresses,
   inputs,
   config,
   lib,
@@ -18,7 +19,10 @@ in
     ./containers/bead-me-up-scotty.nix
     ./containers/buzz.nix
     ./containers/gitdeck.nix
+    ./containers/immich-kiosk.nix
+    ./containers/immich.nix
     ./containers/mountain-mesh-bot-discord.nix
+    ./containers/nspawn-network.nix
     ./containers/photon.nix
     ./containers/psitransfer.nix
     ./containers/rustfs.nix
@@ -162,10 +166,10 @@ in
       # reject, same as any other unlisted port. See dots#760 for making
       # this a reusable genebean.ports option once there's a second case.
       extraCommands = ''
-        iptables -A nixos-fw -p tcp -s 192.168.20.191 --dport ${toString config.genebean.ports.social-reader-mcp-https.port} -j nixos-fw-accept
+        iptables -A nixos-fw -p tcp -s ${addresses.byName.tcan-left} --dport ${toString config.genebean.ports.social-reader-mcp-https.port} -j nixos-fw-accept
       '';
       extraStopCommands = ''
-        iptables -D nixos-fw -p tcp -s 192.168.20.191 --dport ${toString config.genebean.ports.social-reader-mcp-https.port} -j nixos-fw-accept || true
+        iptables -D nixos-fw -p tcp -s ${addresses.byName.tcan-left} --dport ${toString config.genebean.ports.social-reader-mcp-https.port} -j nixos-fw-accept || true
       '';
     };
 
@@ -192,7 +196,7 @@ in
       # narrow Services->DMZ firewall allow on the UniFi for nixnuc->pigate
       # on 443 (not previously needed, since nixnuc never had to reach
       # pigate directly before).
-      192.168.23.2 id.home.technicalissues.us
+      ${addresses.byName.pigate} id.home.technicalissues.us
 
       # Same reasoning as id.* above: monitoring.* has two valid DNS
       # answers (the UniFi's local-DNS override and the real public IP),
@@ -200,47 +204,18 @@ in
       # reliably landing on pigate's DMZ address rather than racing a
       # hairpin NAT round-trip back through the public IP, which doesn't
       # work reliably for on-prem callers.
-      192.168.23.2 monitoring.home.technicalissues.us
+      ${addresses.byName.pigate} monitoring.home.technicalissues.us
     '';
 
     hostId = "c5826b45"; # head -c4 /dev/urandom | od -A none -t x4
 
+    # VLAN 2332, the "services" zone pigate reaches this host's backend
+    # apps on (192.168.23.130), is set up with the containers' bridge in
+    # containers/nspawn-network.nix.
+    interfaces.eno1.useDHCP = true;
     useDHCP = false;
     networkmanager.enable = false;
     useNetworkd = true;
-    # "services" zone for pigate (the DMZ reverse-proxy host) to reach this
-    # host's backend apps - replaces an earlier, abandoned vlan23 attempt
-    # that used this same 192.168.23.x address space for something else.
-    vlans = {
-      vlan2332 = {
-        id = 2332;
-        interface = "eno1";
-      };
-    };
-    interfaces = {
-      eno1.useDHCP = true;
-      vlan2332.ipv4 = {
-        addresses = [
-          {
-            address = "192.168.23.130";
-            prefixLength = 25;
-          }
-        ];
-        # Explicit route for the wider 192.168.23.0/24 block via this
-        # VLAN's gateway, not just pigate's own /30 - without it, replies
-        # to pigate (or anything else later carved out of this same /24)
-        # would go out this host's main LAN default route instead, an
-        # asymmetric path the UniFi's stateful zone firewall would drop as
-        # an unrecognized return packet.
-        routes = [
-          {
-            address = "192.168.23.0";
-            prefixLength = 24;
-            via = "192.168.23.129";
-          }
-        ];
-      };
-    };
   };
 
   # Enable sound with pipewire.
@@ -442,7 +417,7 @@ in
         # own access log (and the nextcloud fail2ban jail above, which
         # greps that log for remoteAddr) would never see the real
         # attacker, and could end up trying to ban pigate instead.
-        set_real_ip_from 192.168.23.2;
+        set_real_ip_from ${addresses.byName.pigate};
         real_ip_header X-Forwarded-For;
         real_ip_recursive on;
       '';
@@ -450,7 +425,7 @@ in
         "nextcloud.${home_domain}" = {
           listen = [
             {
-              addr = "192.168.23.130";
+              addr = addresses.byName.nixnuc-services;
               port = 80;
             }
           ];
@@ -458,7 +433,7 @@ in
         "newspaper.${home_domain}" = {
           listen = [
             {
-              addr = "192.168.23.130";
+              addr = addresses.byName.nixnuc-services;
               port = 80;
             }
           ];
@@ -491,7 +466,7 @@ in
         "podcasts.${home_domain}" = {
           listen = [
             {
-              addr = "192.168.23.130";
+              addr = addresses.byName.nixnuc-services;
               port = 80;
             }
           ];
@@ -581,7 +556,6 @@ in
       paths = [
         config.services.mealie.settings.DATA_DIR
         config.services.nextcloud.home
-        "/orico/immich/library"
         "/orico/jellyfin/data"
         "/orico/jellyfin/staging/downloaded-files"
         "/var/backup/dolt-beads"
@@ -636,7 +610,7 @@ in
         # access log (and the OIDC flow's own IP-aware logic, if any)
         # shows pigate for every request. Confirmed live: "GET /health"
         # logged as coming from 192.168.23.2, not the real client.
-        trustedProxyIps = "192.168.23.2";
+        trustedProxyIps = addresses.byName.pigate;
         mediaDirectories = [ "/orico/jellyfin/data" ];
       };
     };
@@ -705,7 +679,7 @@ in
       # option exposes this directly) - forwarded-allow-ips makes
       # gunicorn trust X-Forwarded-For from pigate specifically and
       # rewrite REMOTE_ADDR before UvicornWorker logs the request.
-      environment.GUNICORN_CMD_ARGS = "--forwarded-allow-ips=192.168.23.2";
+      environment.GUNICORN_CMD_ARGS = "--forwarded-allow-ips=${addresses.byName.pigate}";
       requires = [ "postgresql.service" ];
     };
     "nextcloud-setup" = {
