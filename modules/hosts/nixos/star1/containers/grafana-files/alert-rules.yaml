@@ -237,6 +237,66 @@ groups:
           labels:
             severity: warning
           isPaused: false
+        - uid: low_storage_space
+          title: Low Storage Space
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: VictoriaMetrics
+              model:
+                # Free bytes, not percent: bcachefs reports size as raw capacity
+                # but avail after replication, so "percent used" starts near 50.
+                expr: node_filesystem_avail_bytes{instance="star1",mountpoint="/storage"}
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: A
+            - refId: B
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: "-100"
+              model:
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                reducer: last
+                refId: B
+                type: reduce
+            - refId: C
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: "-100"
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 268435456000 # 250 GiB
+                        type: lt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      type: query
+                expression: B
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          dashboardUid: ""
+          panelId: 0
+          noDataState: NoData
+          execErrState: Error
+          for: 5m
+          annotations:
+            summary: star1's /storage has less than 250 GiB free
+          labels:
+            severity: warning
+          isPaused: false
         - uid: cadvisor_down
           title: cAdvisor Down
           condition: C

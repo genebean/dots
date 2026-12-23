@@ -109,10 +109,7 @@ in
                 encoding.codec = "json";
                 framing.method = "newline_delimited";
                 healthcheck.enabled = false;
-                inputs = [
-                  "syslog_tcp"
-                  "syslog_udp"
-                ];
+                inputs = [ "unifi_time" ];
                 type = "http";
                 # vector's syslog source normalizes to host/message/timestamp,
                 # same as its journald source - see the _stream_fields used
@@ -134,6 +131,50 @@ in
                   mode = "udp";
                   type = "syslog";
                 };
+              };
+
+              # A syslog header carries no time zone, so vector assumes this
+              # container's local time. UniFi OS writes its header in UTC,
+              # which lands those events hours in the future. UniFi's CEF
+              # events also state the true time in UNIFIutcTime, so use that
+              # when present. Everything else passes through unchanged.
+              #
+              # Log text can hold anything, so only UniFi's own CEF events
+              # are retimed, and only to within a day of now.
+              transforms.unifi_time = {
+                inputs = [
+                  "syslog_tcp"
+                  "syslog_udp"
+                ];
+                source = ''
+                  # A header hostname with spaces ("Leaky Cauldron UDMSE") is
+                  # split across host, appname and message. Rejoin it with
+                  # dashes, the form UniFi OS itself sends. These CEF lines have
+                  # no syslog priority (so no severity field) - device logs do,
+                  # and are left alone even if their text mentions CEF.
+                  cef, err = parse_regex(.message, r'(?s)^(?P<rest>(?:[^\s:\[\]]+ )*)CEF:(?P<body>0\|Ubiquiti\|.*)')
+                  if err == null && !exists(.severity) && exists(.appname) && .appname != "CEF" {
+                    rest = replace(strip_whitespace(string!(cef.rest)), " ", "-")
+                    .host = join!(compact([.host, .appname, rest]), "-")
+                    .hostname = .host
+                    .appname = "CEF"
+                    .message = cef.body
+                  }
+
+                  if .appname == "CEF" && match(string!(.message), r'^0\|Ubiquiti\|') {
+                    utc, err = parse_regex(.message, r'UNIFIutcTime=(?P<time>\S+Z)')
+                    if err == null {
+                      parsed, err = parse_timestamp(utc.time, "%+")
+                      if err == null {
+                        age = to_unix_timestamp(now()) - to_unix_timestamp(parsed)
+                        if age < 86400 && age > -86400 {
+                          .timestamp = parsed
+                        }
+                      }
+                    }
+                  }
+                '';
+                type = "remap";
               };
             };
 

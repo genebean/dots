@@ -68,8 +68,10 @@ in
         services = {
           victoriametrics = {
             enable = true;
-            stateDir = "victoriametrics"; # module adds /var/lib/ prefix
             package = pkgs.victoriametrics;
+            # The default is only 1 month. Matches victorialogs.nix.
+            retentionPeriod = "2y";
+            stateDir = "victoriametrics"; # module adds /var/lib/ prefix
           };
 
           vmagent = {
