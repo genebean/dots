@@ -1,4 +1,9 @@
-{ config, pkgs, ... }:
+{
+  addresses,
+  config,
+  pkgs,
+  ...
+}:
 {
   environment.systemPackages = with pkgs; [
     # Keeping empty for manual testing if needed
@@ -31,7 +36,7 @@
               {
                 targets = [
                   "127.0.0.1:${toString config.genebean.ports.node-exporter.port}" # nixnuc
-                  "192.168.22.22:${toString config.genebean.ports.node-exporter.port}" # home assistant
+                  "${addresses.byName.home-assistant}:${toString config.genebean.ports.node-exporter.port}"
                   "umbrel:${toString config.genebean.ports.node-exporter.port}"
                 ];
               }
@@ -67,7 +72,10 @@
                 target_label = "instance";
               }
               {
-                regex = "192.168.22.22.*";
+                # Dots escaped and the port's colon spelled out, so this
+                # matches only Home Assistant's address (relabel regexes
+                # are anchored at both ends), not e.g. 192.168.22.220.
+                regex = "${builtins.replaceStrings [ "." ] [ "\\." ] addresses.byName.home-assistant}:.*";
                 replacement = "homeassistant";
                 source_labels = [ "__address__" ];
                 target_label = "instance";

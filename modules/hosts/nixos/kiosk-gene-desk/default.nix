@@ -1,4 +1,5 @@
 {
+  addresses,
   config,
   pkgs,
   username,
@@ -42,7 +43,7 @@
   # through the UniFi doesn't work reliably for on-prem callers, same
   # reasoning as nixnuc/id.home.technicalissues.us.
   networking.extraHosts = ''
-    192.168.23.2 monitoring.home.technicalissues.us
+    ${addresses.byName.pigate} monitoring.home.technicalissues.us
   '';
 
   # Not part of genebean.kiosk-hardware: nixpkgs.overlays helps construct

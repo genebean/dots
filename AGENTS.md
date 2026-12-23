@@ -135,6 +135,14 @@ deploy .#<hostname> --dry-activate # preview without switching
 deploy .#<hostname> --skip-checks  # required when running from mightymac (see README)
 ```
 
+The SSH target is the host's LAN address from
+`modules/genebean/data/addresses.nix`, or `<hostname>.technicalissues.us` for
+hosts off the LAN - never Tailscale, so a deploy that restarts tailscaled
+doesn't cut its own session. `--hostname <target>` overrides it for one run.
+The LAN addresses assume you deploy from the LAN: off-site they're reached
+through nixnuc's Tailscale subnet route, so deploying nixnuc itself from
+off-site still risks cutting its own session.
+
 **Low-power hosts (`pigate`, `kiosk-gene-desk`, `kiosk-entryway`): always run
 `cache-host` before deploying, `--dry-activate` included.** deploy-rs does
 remote builds for them like every node (`remoteBuild = true`), so anything
@@ -339,6 +347,40 @@ Never have one host's module import another host's `ports.nix` (or any other
 file in another host's directory) to reach a port number - if it's needed by
 more than one host, that's the signal to promote it to the shared registry
 instead.
+
+### LAN Address Map
+
+`modules/genebean/data/addresses.nix` is the single source of truth for every
+fixed homelab LAN address (static or UniFi DHCP reservation), devices Nix
+doesn't manage included. `subnets` holds each UniFi network the repo uses
+(CIDR, VLAN, gateway, DHCP pool or null); `hosts` is one attrset keyed by IP,
+each address's network worked out from the CIDRs.
+
+- Reference addresses through the `addresses` module arg, which every
+  `lib/mk*.nix` builder passes (like `buzzChannels`):
+  `addresses.byName.<name>`, `addresses.subnets.<id>.gateway` (and `.dns`,
+  the same address: the UDM SE is every network's gateway and DNS),
+  `inherit (addresses.subnets.<id>) prefixLength;`. Never hardcode a
+  `192.168.x.y` literal in a module - add an entry and reference it.
+- nspawn container configs are their own module tree and don't see host
+  module args: pass it with `containers.<name>.specialArgs = { inherit
+  addresses; };` (star1's containers, `hermes-agents.nix`).
+- **Keep `hosts` in IP order** (numerically, grouped by network) for the
+  benefit of humans reading the file to see what's taken. Nix doesn't depend
+  on the order, so nothing enforces it - check placement before writing.
+  Before picking a new address, look at the sorted map:
+  `nix eval --raw --file modules/genebean/data/addresses.nix table`.
+- A static address goes outside its network's DHCP pool. An entry inside a
+  pool must be a UniFi DHCP reservation marked `dhcpReservation = true;`, or
+  evaluation fails.
+- Names are unique across all networks: a host's own LAN address is the bare
+  hostname; an extra interface or nspawn container on that host is
+  `<hostname>-<what>` (`nixnuc-services`, `star1-grafana`, `nixnuc-immich`).
+- A duplicate IP is a Nix error by itself; importing the file also fails on
+  a duplicate name or an address outside exactly one network.
+- deploy-rs (`lib/mkDeployNode.nix`) SSHes to `addresses.byName.<hostname>`
+  when the host has an entry, otherwise `<hostname>.technicalissues.us`,
+  never Tailscale MagicDNS.
 
 ---
 
@@ -547,7 +589,7 @@ file.
 (`fail2ban`, `mysql`, `mysqlBackup`, `nginx`, `restic`, `wordpress`).
 
 **`ports.nix` files** (both `modules/genebean/nixos/ports.nix` and each
-host's own `modules/hosts/nixos/<hostname>/ports.nix`) are the one deliberate
+host's own `modules/hosts/nixos/<hostname>/ports.nix`) are a deliberate
 exception to alphabetical: entries are grouped by category (e.g. "Firewalled
 TCP services", "UDP services" - see the file for the actual categories) and
 sorted by **port number ascending** within each category, not alphabetically
@@ -560,6 +602,12 @@ and only `openFirewall` is set locally, sorting by number is impractical -
 there's no number left in the file to sort by. Put these in their own
 section within the category (e.g. "Firewalled TCP services, port registered
 fleet-wide") and sort that section **alphabetically by name** instead.
+
+**`modules/genebean/data/addresses.nix`** is the other exception: its
+`hosts` attrset stays in **IP order** (numerically, grouped by network),
+`subnets` stays in network order, each host entry has `name` first, and each
+DHCP pool reads `start` then `end`. Everything else in it is alphabetical -
+see LAN Address Map above.
 
 **README/doc bullet lists**: alphabetical, not insertion order, and not
 mirroring another file's ordering (e.g. don't copy `.pre-commit-config.yaml`'s

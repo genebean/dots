@@ -40,6 +40,7 @@
 # PATH) before any step that needs a JS action. All steps in a job share
 # the same container, so that's enough for the rest of the job too.
 {
+  addresses,
   config,
   pkgs,
   ...
@@ -74,7 +75,7 @@
           # that reads the request's IP) shows pigate for every single
           # request. Confirmed live: every line read "for
           # 192.168.23.2:<port>", never the real client.
-          REVERSE_PROXY_TRUSTED_PROXIES = "192.168.23.2";
+          REVERSE_PROXY_TRUSTED_PROXIES = addresses.byName.pigate;
           ROOT_URL = "https://git.home.technicalissues.us/";
         };
         # Native brute-force lockout (confirmed via Forgejo's own docs - no

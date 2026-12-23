@@ -32,7 +32,12 @@
 # traffic flowing the other direction (Grafana reading, not something
 # writing traces in), multiplexed over the exact same HTTP port Tempo's
 # REST API already uses rather than a separate receiver/port.
-{ config, lib, ... }:
+{
+  addresses,
+  config,
+  lib,
+  ...
+}:
 let
   # Captured by closure, same reasoning as victorialogs.nix/
   # victoriametrics.nix - containers.<name>.config is a separate module
@@ -41,7 +46,7 @@ let
   otlpHttpPort = config.genebean.ports.tempo-otlp-http.port;
   # Referenced by both the interface address below and nginx's listen
   # addr - pulled out once so the two can't drift apart.
-  containerAddress = "192.168.23.103"; # next address after postgres' .102
+  containerAddress = addresses.byName.star1-tempo;
   victoriametricsPort = config.genebean.ports.victoriametrics.port;
 in
 {
@@ -218,7 +223,9 @@ in
             metrics_generator.storage = {
               path = "/var/lib/tempo/generator/wal";
               remote_write = [
-                { url = "http://192.168.23.100:${toString victoriametricsPort}/api/v1/write"; }
+                {
+                  url = "http://${addresses.byName.star1-victoriametrics}:${toString victoriametricsPort}/api/v1/write";
+                }
               ];
             };
 
@@ -286,6 +293,9 @@ in
 
     hostBridge = "br-observe";
     privateNetwork = true;
+    # common.nix runs inside the container's own module tree, which
+    # doesn't see the host's module args; this hands it `addresses`.
+    specialArgs = { inherit addresses; };
   };
 
   # Decrypted on the host, bind-mounted in above - this container has no

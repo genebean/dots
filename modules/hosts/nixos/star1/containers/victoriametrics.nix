@@ -11,7 +11,12 @@
 # staying behind on nixnuc's vmagent, which now only scrapes nixnuc's own
 # node/nginx/cadvisor exporters and remote-writes those out through
 # pigate like every other fleet host.
-{ config, lib, ... }:
+{
+  addresses,
+  config,
+  lib,
+  ...
+}:
 let
   # Captured by closure - containers.<name>.config is a separate module
   # tree that doesn't inherit the host's genebean.ports option (see
@@ -59,8 +64,8 @@ in
           firewall.allowedTCPPorts = [ port ];
           interfaces.eth0.ipv4.addresses = [
             {
-              address = "192.168.23.100"; # next address after syslog-vector's .99
-              prefixLength = 27;
+              address = addresses.byName.star1-victoriametrics;
+              inherit (addresses.subnets.observe) prefixLength;
             }
           ];
         };
@@ -88,7 +93,7 @@ in
                   scrape_interval = "30s";
                   metrics_path = "/api/prometheus";
                   static_configs = [
-                    { targets = [ "192.168.22.22:8123" ]; }
+                    { targets = [ "${addresses.byName.home-assistant}:8123" ]; }
                   ];
                   bearer_token_file = "/run/secrets/home_assistant_token";
                   relabel_configs = [
@@ -192,6 +197,9 @@ in
 
     hostBridge = "br-observe";
     privateNetwork = true;
+    # common.nix runs inside the container's own module tree, which
+    # doesn't see the host's module args; this hands it `addresses`.
+    specialArgs = { inherit addresses; };
   };
 
   # Decrypted on the host, bind-mounted in above - this container has no

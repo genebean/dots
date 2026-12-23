@@ -11,7 +11,12 @@
 # MLflow/LiteLLM join it too). Connects over TCP/scram auth rather than a
 # local Unix socket as a result; same blast-radius reasoning as
 # victorialogs.nix for running Grafana itself in its own nspawn container.
-{ config, lib, ... }:
+{
+  addresses,
+  config,
+  lib,
+  ...
+}:
 let
   home_domain = "home.technicalissues.us";
   inherit (config.genebean.ports.grafana) port;
@@ -106,14 +111,14 @@ in
           # consumer of that same already-open VLAN-to-DMZ firewall path,
           # not a new one.
           extraHosts = ''
-            192.168.23.2 id.${home_domain}
-            192.168.23.2 tempo.${home_domain}
+            ${addresses.byName.pigate} id.${home_domain}
+            ${addresses.byName.pigate} tempo.${home_domain}
           '';
           firewall.allowedTCPPorts = [ port ];
           interfaces.eth0.ipv4.addresses = [
             {
-              address = "192.168.23.101"; # next address after victoriametrics' .100
-              prefixLength = 27;
+              address = addresses.byName.star1-grafana;
+              inherit (addresses.subnets.observe) prefixLength;
             }
           ];
         };
@@ -160,7 +165,7 @@ in
                   type = "victoriametrics-metrics-datasource";
                   uid = "VictoriaMetrics"; # Referenced by alert-rules.yaml - must not change
                   # Same host, different container, both on br-observe.
-                  url = "http://192.168.23.100:${toString victoriametricsPort}";
+                  url = "http://${addresses.byName.star1-victoriametrics}:${toString victoriametricsPort}";
                 }
                 {
                   access = "proxy";
@@ -171,7 +176,7 @@ in
                   type = "victoriametrics-logs-datasource";
                   uid = "VictoriaLogs";
                   # star1-victorialogs, same VLAN - unchanged by this move.
-                  url = "http://192.168.23.98:${toString victorialogsPort}";
+                  url = "http://${addresses.byName.star1-victorialogs}:${toString victorialogsPort}";
                 }
                 {
                   access = "proxy";
@@ -260,7 +265,7 @@ in
               };
 
               database = {
-                host = "192.168.23.102"; # star1-postgres container, port 5432
+                host = addresses.byName.star1-postgres; # port 5432
                 name = "grafana";
                 password = "$__file{/run/secrets/grafana_postgres_password}";
                 type = "postgres";
@@ -307,6 +312,9 @@ in
 
     hostBridge = "br-observe";
     privateNetwork = true;
+    # common.nix runs inside the container's own module tree, which
+    # doesn't see the host's module args; this hands it `addresses`.
+    specialArgs = { inherit addresses; };
   };
 
   # Decrypted on the host, bind-mounted in above - this container has no

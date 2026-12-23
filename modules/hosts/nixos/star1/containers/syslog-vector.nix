@@ -29,14 +29,10 @@
 # Vector's syslog sources below bind 0.0.0.0, so a newly-added interface
 # starts receiving on it immediately - no vector config changes needed,
 # just the interface.
-{ config, ... }:
+{ addresses, config, ... }:
 let
   syslogPort = 514;
-  # star1-victorialogs' address (containers/victorialogs.nix) - hardcoded
-  # here rather than threaded through, same as pigate's own
-  # star1_victorialogs_ip; these two containers aren't otherwise coupled
-  # enough to justify a shared file just for one IP literal.
-  victorialogsAddress = "192.168.23.98";
+  victorialogsAddress = addresses.byName.star1-victorialogs;
   victorialogsPort = config.genebean.ports.victorialogs.port;
 in
 {
@@ -74,8 +70,8 @@ in
           };
           interfaces.eth0.ipv4.addresses = [
             {
-              address = "192.168.23.99"; # next address after victorialogs' .98
-              prefixLength = 27;
+              address = addresses.byName.star1-syslog-vector;
+              inherit (addresses.subnets.observe) prefixLength;
             }
           ];
         };
@@ -199,6 +195,9 @@ in
 
     hostBridge = "br-observe";
     privateNetwork = true;
+    # common.nix runs inside the container's own module tree, which
+    # doesn't see the host's module args; this hands it `addresses`.
+    specialArgs = { inherit addresses; };
   };
 
   # Appends to the shared secret's own restartUnits (modules/shared/nixos/

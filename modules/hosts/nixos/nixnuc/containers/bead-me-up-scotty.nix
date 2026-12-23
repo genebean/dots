@@ -35,6 +35,7 @@
 # metadata.json below is written directly, never through a live `bd init`
 # inside the container.
 {
+  addresses,
   config,
   inputs,
   pkgs,
@@ -52,7 +53,7 @@ let
   # container). --add-host points this container specifically at
   # nixnuc's real LAN IP instead, which the dolt-beads server (bound to
   # 0.0.0.0) answers on correctly regardless of network namespace.
-  nixnucLanIp = "192.168.20.190";
+  nixnucLanIp = addresses.byName.nixnuc;
 
   # Same package every other client here is actually built against
   # (modules/shared/home/general/default.nix pulls the identical

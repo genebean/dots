@@ -1,4 +1,5 @@
 {
+  addresses,
   inputs,
   config,
   pkgs,
@@ -18,7 +19,7 @@ in
     # public ACME cert and proxies here by Host header.
     nginx.virtualHosts."cups.${home_domain}".listen = [
       {
-        addr = "192.168.23.130";
+        addr = addresses.byName.nixnuc-services;
         port = 80;
       }
     ];

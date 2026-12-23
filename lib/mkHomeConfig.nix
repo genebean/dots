@@ -1,5 +1,6 @@
 { inputs, ... }:
 let
+  addresses = import ../modules/genebean/data/addresses.nix;
   inherit (import ./default.nix { inherit inputs; }) genebeanLib;
   buzzChannels = import ../modules/genebean/data/buzz-channels.nix;
 in
@@ -13,6 +14,7 @@ in
     inputs.home-manager.lib.homeManagerConfiguration {
       extraSpecialArgs = {
         inherit
+          addresses
           inputs
           homeDirectory
           system

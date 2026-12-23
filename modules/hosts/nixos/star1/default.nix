@@ -1,4 +1,5 @@
 {
+  addresses,
   config,
   lib,
   pkgs,
@@ -91,7 +92,7 @@
     # hairpin NAT path back through the UniFi doesn't work reliably for
     # on-prem callers, same reasoning as nixnuc/id.home.technicalissues.us.
     extraHosts = ''
-      192.168.23.2 monitoring.home.technicalissues.us
+      ${addresses.byName.pigate} monitoring.home.technicalissues.us
     '';
     firewall = {
       allowedTCPPorts = lib.pipe config.genebean.ports [
