@@ -85,7 +85,7 @@ let
     owner = "brendan-appstart";
     repo = "bead-me-up-scotty";
     rev = scottyRev;
-    sha256 = "sha256-vD5wobxk0ltNSTKGdFIbkR7OTLFu+5Z+zc2H5BWGy7c=";
+    sha256 = "sha256-z79ckFetWLfGZj+DOO32RPMX0Y/z/eAzmhIWjbfSpmA=";
   };
   # bd's own BD_VERSION default in the Dockerfile (1.1.0) predates the
   # schema migrations (up to v66) this server's beads_global already
