@@ -93,7 +93,7 @@
     # `inputs.nixpkgs.follows = "nixpkgs";` here. The services.hermes-agent
     # module defaults to inputs.self.packages, so the package inside each
     # agent container comes from this pin too.
-    hermes-agent.url = "github:NousResearch/hermes-agent/v1.0.6";
+    hermes-agent.url = "github:NousResearch/hermes-agent/v1.1.1";
 
     hermes-social-digest-pipeline = {
       url = "github:genebean/HermesSocialDigestPipeline";
