@@ -1086,11 +1086,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797379441,
-        "narHash": "sha256-AdjCabeuYE8STV2gDU+5xa5E/jrFoGGtZnjoc25tHZ0=",
+        "lastModified": 1798746721,
+        "narHash": "sha256-W5br1VPC44P8Du9Ar9LOBCNHV3WAk+9QHqD3GDxUMCI=",
         "ref": "refs/heads/main",
-        "rev": "7a00dcfb4b02b70004c398e0b148d36518c140dd",
-        "revCount": 41,
+        "rev": "67c2c42e6f63b996dd932eb09167d43e200c080d",
+        "revCount": 43,
         "type": "git",
         "url": "https://git.home.technicalissues.us/genebean/private-flake"
       },
