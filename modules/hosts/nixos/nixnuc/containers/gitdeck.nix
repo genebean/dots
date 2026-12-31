@@ -31,7 +31,7 @@ in
     virtualisation.oci-containers.containers = lib.mkIf (clientId != null && clientId != "") {
       ${container} = {
         # Renovate's OCI regex manager tracks this literal image tag.
-        image = "ghcr.io/debba/gitdeck:v1.0.10";
+        image = "ghcr.io/debba/gitdeck:v1.0.11";
         autoStart = true;
         # The Client ID is public; Gitdeck keeps the OAuth access token in its
         # data volume, not in the Nix store or a manually installed env file.
