@@ -52,20 +52,19 @@ jobs:
       # which (like the home-manager build job below) needs the private
       # flake input available - the validate job above deliberately never
       # evaluates the full flake, so this can't live there.
-      - name: Read pinned private flake revision
-        id: private-flake
-        run: echo "rev=$(jq -r '.nodes[.nodes.root.inputs["private-flake"]].locked.rev' flake.lock)" >> "$GITHUB_OUTPUT"
-      - name: Checkout pinned private flake
+      - uses: DeterminateSystems/nix-installer-action@v23
+      # private-flake is a git+https input on Forgejo. Nix fetches git+https
+      # inputs by running the real `git` binary (`git ls-remote`/`git fetch`),
+      # so git's own per-URL config authenticates it - Nix's `access-tokens`
+      # setting only applies to github:/gitlab:/sourcehut: inputs. Scoped to
+      # the Forgejo host, so github.com traffic never sees this token. Runs
+      # after the installer so that third-party action never has it in reach.
+      - name: Authenticate git to Forgejo for private-flake
         env:
-          PRIVATE_FLAKE_REV: ${{ steps.private-flake.outputs.rev }}
           PRIVATE_FLAKE_TOKEN: ${{ secrets.CI_PRIVATE_FLAKE_READ }}
         run: |
-          [[ "$PRIVATE_FLAKE_REV" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::private-flake rev is not a 40-char hex SHA"; exit 1; }
-          git -c http.extraHeader="Authorization: token $PRIVATE_FLAKE_TOKEN" \
-            clone https://git.home.technicalissues.us/genebean/private-flake.git private-flake
-          git -C private-flake checkout "$PRIVATE_FLAKE_REV"
-          rm -rf private-flake/.git
-      - uses: DeterminateSystems/nix-installer-action@v23
+          git config --global http.https://git.home.technicalissues.us/.extraHeader \
+            "Authorization: token $PRIVATE_FLAKE_TOKEN"
       # flake.nix's own nixConfig already declares the Attic substituter and
       # its public key - accept-flake-config (set job-wide above) is what
       # makes CI trust that, so this only needs to add the auth netrc knows
@@ -90,7 +89,7 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Check docs/genebean-options.md is current
         run: |
-          nix run .#update-docs --override-input private-flake path:$GITHUB_WORKSPACE/private-flake
+          nix run .#update-docs
           git diff --exit-code -- docs/genebean-options.md || {
             echo "::error::docs/genebean-options.md is stale - run 'nix run .#update-docs' and commit the result."
             exit 1
@@ -115,20 +114,19 @@ jobs:
             runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v7
-      - name: Read pinned private flake revision
-        id: private-flake
-        run: echo "rev=$(jq -r '.nodes[.nodes.root.inputs["private-flake"]].locked.rev' flake.lock)" >> "$GITHUB_OUTPUT"
-      - name: Checkout pinned private flake
+      - uses: DeterminateSystems/nix-installer-action@v23
+      # private-flake is a git+https input on Forgejo. Nix fetches git+https
+      # inputs by running the real `git` binary (`git ls-remote`/`git fetch`),
+      # so git's own per-URL config authenticates it - Nix's `access-tokens`
+      # setting only applies to github:/gitlab:/sourcehut: inputs. Scoped to
+      # the Forgejo host, so github.com traffic never sees this token. Runs
+      # after the installer so that third-party action never has it in reach.
+      - name: Authenticate git to Forgejo for private-flake
         env:
-          PRIVATE_FLAKE_REV: ${{ steps.private-flake.outputs.rev }}
           PRIVATE_FLAKE_TOKEN: ${{ secrets.CI_PRIVATE_FLAKE_READ }}
         run: |
-          [[ "$PRIVATE_FLAKE_REV" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::private-flake rev is not a 40-char hex SHA"; exit 1; }
-          git -c http.extraHeader="Authorization: token $PRIVATE_FLAKE_TOKEN" \
-            clone https://git.home.technicalissues.us/genebean/private-flake.git private-flake
-          git -C private-flake checkout "$PRIVATE_FLAKE_REV"
-          rm -rf private-flake/.git
-      - uses: DeterminateSystems/nix-installer-action@v23
+          git config --global http.https://git.home.technicalissues.us/.extraHeader \
+            "Authorization: token $PRIVATE_FLAKE_TOKEN"
       - name: Configure Attic cache (pull)
         env:
           ATTIC_TOKEN: ${{ secrets.ATTIC_TOKEN }}
@@ -148,7 +146,7 @@ jobs:
             echo "ATTIC_NIX_CONFIG_EOF"
           } >> "$GITHUB_ENV"
       - name: Build NixOS configuration
-        run: nix build .#nixosConfigurations.${{ matrix.host }}.config.system.build.toplevel --override-input private-flake path:$GITHUB_WORKSPACE/private-flake --fallback
+        run: nix build .#nixosConfigurations.${{ matrix.host }}.config.system.build.toplevel --fallback
       # Best-effort cache warming, not validation - a transient failure here
       # (attic.home.technicalissues.us flakiness, an upstream IP-reputation
       # block on the runner's own egress IP, etc.) must never fail a PR that
@@ -197,20 +195,19 @@ jobs:
             runner: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Read pinned private flake revision
-        id: private-flake
-        run: echo "rev=$(jq -r '.nodes[.nodes.root.inputs["private-flake"]].locked.rev' flake.lock)" >> "$GITHUB_OUTPUT"
-      - name: Checkout pinned private flake
+      - uses: DeterminateSystems/nix-installer-action@v23
+      # private-flake is a git+https input on Forgejo. Nix fetches git+https
+      # inputs by running the real `git` binary (`git ls-remote`/`git fetch`),
+      # so git's own per-URL config authenticates it - Nix's `access-tokens`
+      # setting only applies to github:/gitlab:/sourcehut: inputs. Scoped to
+      # the Forgejo host, so github.com traffic never sees this token. Runs
+      # after the installer so that third-party action never has it in reach.
+      - name: Authenticate git to Forgejo for private-flake
         env:
-          PRIVATE_FLAKE_REV: ${{ steps.private-flake.outputs.rev }}
           PRIVATE_FLAKE_TOKEN: ${{ secrets.CI_PRIVATE_FLAKE_READ }}
         run: |
-          [[ "$PRIVATE_FLAKE_REV" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::private-flake rev is not a 40-char hex SHA"; exit 1; }
-          git -c http.extraHeader="Authorization: token $PRIVATE_FLAKE_TOKEN" \
-            clone https://git.home.technicalissues.us/genebean/private-flake.git private-flake
-          git -C private-flake checkout "$PRIVATE_FLAKE_REV"
-          rm -rf private-flake/.git
-      - uses: DeterminateSystems/nix-installer-action@v23
+          git config --global http.https://git.home.technicalissues.us/.extraHeader \
+            "Authorization: token $PRIVATE_FLAKE_TOKEN"
       - name: Configure Attic cache (pull)
         env:
           ATTIC_TOKEN: ${{ secrets.ATTIC_TOKEN }}
@@ -230,7 +227,7 @@ jobs:
             echo "ATTIC_NIX_CONFIG_EOF"
           } >> "$GITHUB_ENV"
       - name: Build NixOS configuration
-        run: nix build .#nixosConfigurations.${{ matrix.configuration }}.config.system.build.toplevel --override-input private-flake path:$GITHUB_WORKSPACE/private-flake --fallback
+        run: nix build .#nixosConfigurations.${{ matrix.configuration }}.config.system.build.toplevel --fallback
       # Best-effort cache warming, not validation - a transient failure here
       # (attic.home.technicalissues.us flakiness, an upstream IP-reputation
       # block on the runner's own egress IP, etc.) must never fail a PR that
@@ -254,20 +251,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Read pinned private flake revision
-        id: private-flake
-        run: echo "rev=$(jq -r '.nodes[.nodes.root.inputs["private-flake"]].locked.rev' flake.lock)" >> "$GITHUB_OUTPUT"
-      - name: Checkout pinned private flake
+      - uses: DeterminateSystems/nix-installer-action@v23
+      # private-flake is a git+https input on Forgejo. Nix fetches git+https
+      # inputs by running the real `git` binary (`git ls-remote`/`git fetch`),
+      # so git's own per-URL config authenticates it - Nix's `access-tokens`
+      # setting only applies to github:/gitlab:/sourcehut: inputs. Scoped to
+      # the Forgejo host, so github.com traffic never sees this token. Runs
+      # after the installer so that third-party action never has it in reach.
+      - name: Authenticate git to Forgejo for private-flake
         env:
-          PRIVATE_FLAKE_REV: ${{ steps.private-flake.outputs.rev }}
           PRIVATE_FLAKE_TOKEN: ${{ secrets.CI_PRIVATE_FLAKE_READ }}
         run: |
-          [[ "$PRIVATE_FLAKE_REV" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::private-flake rev is not a 40-char hex SHA"; exit 1; }
-          git -c http.extraHeader="Authorization: token $PRIVATE_FLAKE_TOKEN" \
-            clone https://git.home.technicalissues.us/genebean/private-flake.git private-flake
-          git -C private-flake checkout "$PRIVATE_FLAKE_REV"
-          rm -rf private-flake/.git
-      - uses: DeterminateSystems/nix-installer-action@v23
+          git config --global http.https://git.home.technicalissues.us/.extraHeader \
+            "Authorization: token $PRIVATE_FLAKE_TOKEN"
       - name: Configure Attic cache (pull)
         env:
           ATTIC_TOKEN: ${{ secrets.ATTIC_TOKEN }}
@@ -287,7 +283,7 @@ jobs:
             echo "ATTIC_NIX_CONFIG_EOF"
           } >> "$GITHUB_ENV"
       - name: Build Home Manager configuration
-        run: nix build .#homeConfigurations.gene-x86_64-linux.activationPackage --override-input private-flake path:$GITHUB_WORKSPACE/private-flake --fallback
+        run: nix build .#homeConfigurations.gene-x86_64-linux.activationPackage --fallback
       # Best-effort cache warming, not validation - a transient failure here
       # (attic.home.technicalissues.us flakiness, an upstream IP-reputation
       # block on the runner's own egress IP, etc.) must never fail a PR that
@@ -310,20 +306,19 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v7
-      - name: Read pinned private flake revision
-        id: private-flake
-        run: echo "rev=$(jq -r '.nodes[.nodes.root.inputs["private-flake"]].locked.rev' flake.lock)" >> "$GITHUB_OUTPUT"
-      - name: Checkout pinned private flake
+      - uses: DeterminateSystems/nix-installer-action@v23
+      # private-flake is a git+https input on Forgejo. Nix fetches git+https
+      # inputs by running the real `git` binary (`git ls-remote`/`git fetch`),
+      # so git's own per-URL config authenticates it - Nix's `access-tokens`
+      # setting only applies to github:/gitlab:/sourcehut: inputs. Scoped to
+      # the Forgejo host, so github.com traffic never sees this token. Runs
+      # after the installer so that third-party action never has it in reach.
+      - name: Authenticate git to Forgejo for private-flake
         env:
-          PRIVATE_FLAKE_REV: ${{ steps.private-flake.outputs.rev }}
           PRIVATE_FLAKE_TOKEN: ${{ secrets.CI_PRIVATE_FLAKE_READ }}
         run: |
-          [[ "$PRIVATE_FLAKE_REV" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::private-flake rev is not a 40-char hex SHA"; exit 1; }
-          git -c http.extraHeader="Authorization: token $PRIVATE_FLAKE_TOKEN" \
-            clone https://git.home.technicalissues.us/genebean/private-flake.git private-flake
-          git -C private-flake checkout "$PRIVATE_FLAKE_REV"
-          rm -rf private-flake/.git
-      - uses: DeterminateSystems/nix-installer-action@v23
+          git config --global http.https://git.home.technicalissues.us/.extraHeader \
+            "Authorization: token $PRIVATE_FLAKE_TOKEN"
       - name: Configure Attic cache (pull)
         env:
           ATTIC_TOKEN: ${{ secrets.ATTIC_TOKEN }}
@@ -343,7 +338,7 @@ jobs:
             echo "ATTIC_NIX_CONFIG_EOF"
           } >> "$GITHUB_ENV"
       - name: Build nix-darwin configuration
-        run: nix build .#darwinConfigurations.mightymac-ci.system --override-input private-flake path:$GITHUB_WORKSPACE/private-flake --fallback
+        run: nix build .#darwinConfigurations.mightymac-ci.system --fallback
       # Best-effort cache warming, not validation - a transient failure here
       # (attic.home.technicalissues.us flakiness, an upstream IP-reputation
       # block on the runner's own egress IP, etc.) must never fail a PR that
