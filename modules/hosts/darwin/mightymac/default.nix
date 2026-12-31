@@ -37,6 +37,7 @@
       goreleaser
       inputs.nixos-anywhere.packages.${pkgs.stdenv.hostPlatform.system}.default
       inputs.viscosity-cli.packages.${pkgs.stdenv.hostPlatform.system}.default
+      kcat
       kopia
       kubectx
       (writeShellScriptBin "linux-builder" ''
