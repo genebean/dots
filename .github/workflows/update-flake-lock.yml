@@ -9,6 +9,10 @@ on:
 jobs:
   update:
     uses: genebean/.github/.github/workflows/update-flake-lock.yml@main
+    with:
+      # private-flake is git+https on Forgejo: send CI_PRIVATE_FLAKE_READ
+      # there as a git header, not to github.com as a Nix access token.
+      private-git-host: git.home.technicalissues.us
     secrets:
       token: ${{ secrets.CI_FLAKE_UPDATES }}
       nix_access_token: ${{ secrets.CI_PRIVATE_FLAKE_READ }}
