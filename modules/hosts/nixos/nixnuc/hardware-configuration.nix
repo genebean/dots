@@ -38,6 +38,14 @@
     "/boot" = {
       device = "/dev/disk/by-uuid/4814-3E47";
       fsType = "vfat";
+      # Root-only ESP. vfat has no per-file permissions, so the mount's
+      # masks decide them; the default 0022 leaves systemd-boot's random
+      # seed (/boot/loader/random-seed) world-readable, which bootctl
+      # warns about as a security hole.
+      options = [
+        "fmask=0077"
+        "dmask=0077"
+      ];
     };
 
     # Dedicated NVMe partition, not the orico ZFS pool - that pool's slower
