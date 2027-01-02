@@ -1,6 +1,6 @@
 # Dots
 
-This repo is a Nix flake that manages most of my setup on macOS and fully manages machines I have that run NixOS as their operating system. It also contains as much configruation as I can make work on other Linux distros such as Ubuntu.
+This repo is a Nix flake that manages most of my setup on macOS and fully manages machines I have that run NixOS as their operating system. It also contains as much configuration as I can make work on other Linux distros such as Ubuntu.
 
 - [Flake structure](#flake-structure)
 - [Deploying](#deploying)
