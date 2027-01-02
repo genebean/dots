@@ -26,7 +26,7 @@
 
     hermesSettings = {
       model = {
-        default = "gpt-5.6-sol"; # matches Leo's / gene-personal's existing choice
+        default = "gpt-6.2-sol"; # matches the rest of the fleet
         provider = "codex";
       };
       gateway.platforms.buzz.extra = {

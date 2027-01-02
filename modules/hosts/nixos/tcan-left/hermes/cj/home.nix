@@ -19,7 +19,7 @@
 
     hermesSettings = {
       model = {
-        default = "gpt-5.6-sol"; # matches the rest of the fleet
+        default = "gpt-6.2-sol"; # matches the rest of the fleet
         provider = "codex";
       };
       gateway.platforms.buzz.extra = {
