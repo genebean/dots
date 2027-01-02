@@ -1,4 +1,5 @@
 {
+  addresses,
   config,
   lib,
   pkgs,
@@ -8,18 +9,28 @@
 let
   # nixnuc's services-VLAN IP - where every backend app this host proxies
   # to actually listens. Not nixnuc's general LAN IP: that's a deliberate
-  # segmentation choice (see modules/hosts/nixos/nixnuc/default.nix's
-  # vlan2332 interface) so DMZ-originated traffic never touches the
-  # trusted LAN directly, only this narrower UniFi-firewalled zone.
-  backend_ip = "192.168.23.130";
+  # segmentation choice (VLAN 2332, see
+  # modules/hosts/nixos/nixnuc/containers/nspawn-network.nix) so
+  # DMZ-originated traffic never touches the trusted LAN directly, only
+  # this narrower UniFi-firewalled zone.
+  backend_ip = addresses.byName.nixnuc-services;
   home_domain = "home.technicalissues.us";
+  # The two kiosks (IoT VLAN), which reach this host routed by the UDM,
+  # not NATed, so nginx sees these addresses; see immich-kiosk below.
+  kiosk_entryway_ip = addresses.byName.kiosk-entryway;
+  kiosk_gene_desk_ip = addresses.byName.kiosk-gene-desk;
+  # nixnuc's NixOS containers, on the same services VLAN as backend_ip
+  # (through nixnuc's br-apps bridge), each with its own address and
+  # firewall.
+  nn_im_kiosk_ip = addresses.byName.nn-im-kiosk;
+  nn_immich_ip = addresses.byName.nn-immich;
   # star1's containers, on their own "observability" VLAN (2331,
   # 192.168.23.96/27) - a separate trust domain from nixnuc's backend_ip
   # above, not just a different host.
-  star1_grafana_ip = "192.168.23.101";
-  star1_tempo_ip = "192.168.23.103";
-  star1_victorialogs_ip = "192.168.23.98";
-  star1_victoriametrics_ip = "192.168.23.100";
+  star1_grafana_ip = addresses.byName.star1-grafana;
+  star1_tempo_ip = addresses.byName.star1-tempo;
+  star1_victorialogs_ip = addresses.byName.star1-victorialogs;
+  star1_victoriametrics_ip = addresses.byName.star1-victoriametrics;
 in
 {
   imports = [
@@ -96,15 +107,15 @@ in
     # predictable interface naming, not the traditional eth0.
     interfaces.end0.ipv4.addresses = [
       {
-        address = "192.168.23.2";
-        prefixLength = 30;
+        address = addresses.byName.pigate;
+        inherit (addresses.subnets.dmz) prefixLength;
       }
     ];
     defaultGateway = {
-      address = "192.168.23.1";
+      address = addresses.subnets.dmz.gateway;
       interface = "end0";
     };
-    nameservers = [ "192.168.23.1" ]; # UniFi as DNS server
+    nameservers = [ addresses.subnets.dmz.dns ]; # UniFi as DNS server
 
     firewall = {
       allowedTCPPorts = lib.pipe config.genebean.ports [
@@ -187,7 +198,7 @@ in
   # (pigate's own vmagent push below, today; anything else later) would
   # otherwise depend on the UniFi's hairpin NAT behavior instead of just
   # reaching this host's own nginx directly.
-  networking.extraHosts = lib.concatMapStrings (name: "192.168.23.2 ${name}\n") (
+  networking.extraHosts = lib.concatMapStrings (name: "${addresses.byName.pigate} ${name}\n") (
     builtins.attrNames config.services.nginx.virtualHosts
   );
 
@@ -519,7 +530,7 @@ in
           enableACME = true;
           acmeRoot = null;
           forceSSL = true;
-          locations."/".proxyPass = "http://${backend_ip}:${toString config.genebean.ports.immich.port}";
+          locations."/".proxyPass = "http://${nn_immich_ip}:${toString config.genebean.ports.immich.port}";
           locations."/".proxyWebsockets = true;
           extraConfig = ''
             client_max_body_size 0;
@@ -542,9 +553,18 @@ in
           forceSSL = true;
           basicAuthFile = config.sops.secrets.immich_kiosk_basic_auth.path;
           locations."/".proxyPass =
-            "http://${backend_ip}:${toString config.genebean.ports.immich-kiosk.port}";
+            "http://${nn_im_kiosk_ip}:${toString config.genebean.ports.immich-kiosk.port}";
           locations."/".proxyWebsockets = true;
+          # The kiosks show Immich Kiosk in an iframe on a Home Assistant
+          # dashboard, and an iframe can't answer the basic-auth prompt.
+          # `satisfy any` lets a request in if it comes from a kiosk's
+          # address OR passes basic auth; everyone else still gets the
+          # prompt (`deny all` only removes the address route for them).
           extraConfig = ''
+            satisfy any;
+            allow ${kiosk_entryway_ip};
+            allow ${kiosk_gene_desk_ip};
+            deny all;
             client_max_body_size 0;
             proxy_read_timeout 600s;
             proxy_send_timeout 600s;

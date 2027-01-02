@@ -99,7 +99,9 @@ nix eval --raw --file modules/genebean/data/addresses.nix table
 - `addresses.byName.<name>`: name → IP across all networks. Names are
   unique fleet-wide: a host's own LAN address is the bare hostname, and
   anything else on that host (an extra interface, an nspawn container) is
-  `<hostname>-<what>` (`nixnuc-services`, `star1-grafana`, `nixnuc-immich`).
+  `<hostname>-<what>` (`nixnuc-services`, `star1-grafana`). nixnuc's
+  containers are `nn-<what>` (`nn-immich`; `nn` is short for `nixnuc`), to
+  keep their interface names short enough.
 - `addresses.subnets.<id>`: `cidr`, `vlan`, `gateway`, `dhcp`, plus derived
   `dns` (the gateway: the UDM SE is every network's DNS server), `network`,
   `prefixLength`, `size` and `hosts` (that network's entries in IP order).

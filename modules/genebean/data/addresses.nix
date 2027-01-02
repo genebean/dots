@@ -41,7 +41,9 @@
 #   derived `byName` lookup. A host's own LAN address gets the bare
 #   hostname; anything else on that host - an extra interface, an nspawn
 #   container - gets `<hostname>-<what>` (`nixnuc-services`,
-#   `star1-grafana`, `nixnuc-immich`).
+#   `star1-grafana`). nixnuc's containers use `nn-<what>` instead
+#   (`nn-immich`; `nn` is short for `nixnuc`), to keep their interface
+#   names short enough - see nixnuc's containers/nspawn-network.nix.
 # - The gateway is the subnet's `gateway` field, not a `hosts` entry. On
 #   every network the gateway (the UDM SE) is also the DNS server; the
 #   derived `dns` attribute is the same address, for nameserver settings.
@@ -177,11 +179,11 @@ let
       note = "temporary: goes once nixnuc's last service moves into a container";
     };
     "192.168.23.131" = {
-      name = "nixnuc-immich";
+      name = "nn-immich";
       note = "nspawn container";
     };
     "192.168.23.132" = {
-      name = "nixnuc-immich-kiosk";
+      name = "nn-im-kiosk";
       note = "nspawn container";
     };
   };

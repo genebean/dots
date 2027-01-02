@@ -375,7 +375,11 @@ each address's network worked out from the CIDRs.
   evaluation fails.
 - Names are unique across all networks: a host's own LAN address is the bare
   hostname; an extra interface or nspawn container on that host is
-  `<hostname>-<what>` (`nixnuc-services`, `star1-grafana`, `nixnuc-immich`).
+  `<hostname>-<what>` (`nixnuc-services`, `star1-grafana`). The exception is
+  nixnuc's containers, which are `nn-<what>` (`nn-immich`; `nn` is short for
+  `nixnuc`), at most 12 characters: systemd-nspawn names a container's
+  host-side interface `vb-<name>`, and hashes it past 15 characters, which
+  nixnuc's bridge filters couldn't match.
 - A duplicate IP is a Nix error by itself; importing the file also fails on
   a duplicate name or an address outside exactly one network.
 - deploy-rs (`lib/mkDeployNode.nix`) SSHes to `addresses.byName.<hostname>`
