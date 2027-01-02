@@ -8,7 +8,8 @@ checking output before moving on.
 
 **Status (2026-10-19): steps 0-4 complete for `gene` and `claude-rp`.**
 Server is live on nixnuc, real data migrated and verified (33 issues),
-all 8 identities provisioned. Still open: steps 4 (client config) for the
+all 8 original identities provisioned (`codex-rp` added 2027-01-02,
+for 9). Still open: steps 4 (client config) for the
 five Hermes agents and `mr-c`, and step 5's decommission of the embedded
 copy. See notes inline below and `agents-beads-collaboration-3kt` for the
 full history, including bugs found only by actually deploying/migrating
@@ -47,6 +48,9 @@ that's ready.
       - `mr-c` - the Buzz-side Claude Code agent (`~/.buzz`); already shares
         the embedded `agents-beads-collaboration` DB today, so this just
         formalizes its identity for the central-server migration
+      - `codex-rp` - interactive Codex CLI sessions on rainbow-planet
+        (added 2027-01-02; same `<agent>-<host-suffix>` convention as
+        `claude-rp`)
 - [x] For each one, create a secret in `modules/shared/secrets.yaml` via
       `sops modules/shared/secrets.yaml` (never generate the password value
       yourself and never have an agent/Claude generate or see it - this is
@@ -122,6 +126,7 @@ CREATE USER 'sam'@'%' IDENTIFIED BY '<sam-password>';
 CREATE USER 'gene'@'%' IDENTIFIED BY '<gene-password>';
 CREATE USER 'claude-rp'@'%' IDENTIFIED BY '<claude-rp-password>';
 CREATE USER 'mr-c'@'%' IDENTIFIED BY '<mr-c-password>';
+CREATE USER 'codex-rp'@'%' IDENTIFIED BY '<codex-rp-password>'; -- added 2027-01-02
 
 -- GRANT ALL ON beads_global.* alone turned out insufficient: Dolt's
 -- --global bootstrap/migration path runs a literal CREATE DATABASE and a
@@ -139,6 +144,7 @@ GRANT ALL PRIVILEGES ON *.* TO 'sam'@'%';
 GRANT ALL PRIVILEGES ON *.* TO 'gene'@'%';
 GRANT ALL PRIVILEGES ON *.* TO 'claude-rp'@'%';
 GRANT ALL PRIVILEGES ON *.* TO 'mr-c'@'%';
+GRANT ALL PRIVILEGES ON *.* TO 'codex-rp'@'%';
 
 FLUSH PRIVILEGES;
 ```
@@ -194,6 +200,16 @@ needs a way to supply its password without exporting it every session -
 keyed by `host:port`) is the documented mechanism; an attempt to manage
 that file declaratively was deliberately backed out (see step 0's note on
 `claude-rp`) in favor of just creating it manually.
+
+`codex-rp` (added 2027-01-02) works the same way as `claude-rp`, but
+Codex has no Claude-style `env` block: the variables go in
+`~/.codex/config.toml` under `[shell_environment_policy.set]`, which
+Codex injects into every shell command it spawns (where `bd` runs).
+Codex does not strip `*KEY*`/`*SECRET*`/`*TOKEN*` names unless
+`ignore_default_excludes = false` is set, so the password gets through.
+The user was created without a shell on nixnuc: an SSH tunnel
+(`ssh -L 13307:127.0.0.1:3307 gene@<nixnuc-lan-ip>`) makes a client on
+the workstation reach Dolt as `root@localhost`.
 
 Verify with `bd dolt show` (not `bd dolt status` - that one's for the
 embedded-mode engine), then `bd ready`/`bd list` and confirm the existing
