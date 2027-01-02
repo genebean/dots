@@ -80,12 +80,12 @@ let
   # bump does not touch the sha256 below by itself; the "Sync Renovate
   # derived files" workflow (.github/workflows/renovate-sync.yml) recomputes
   # it and pushes a follow-up commit to the Renovate branch.
-  scottyRev = "v0.4.0";
+  scottyRev = "v0.5.0";
   scottySrc = pkgs.fetchFromGitHub {
     owner = "brendan-appstart";
     repo = "bead-me-up-scotty";
     rev = scottyRev;
-    sha256 = "sha256-vD5wobxk0ltNSTKGdFIbkR7OTLFu+5Z+zc2H5BWGy7c=";
+    sha256 = "sha256-z79ckFetWLfGZj+DOO32RPMX0Y/z/eAzmhIWjbfSpmA=";
   };
   # bd's own BD_VERSION default in the Dockerfile (1.1.0) predates the
   # schema migrations (up to v66) this server's beads_global already
